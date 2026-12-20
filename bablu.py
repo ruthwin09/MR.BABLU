@@ -10,6 +10,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext
 from datetime import datetime
 from pathlib import Path
+from companion import Companion
 import actions, brain, hands, voice
 from reminders import Agenda, parse
 
@@ -54,6 +55,8 @@ def hide():
 def wake():
     global deadline
     show()
+    pet.react("idle")
+    entry.focus_set()
     armed.set()
     deadline = time.monotonic()+18
     status.set("Listening…  •  Say a command" if mic else "Microphone off • Type a command")
@@ -99,7 +102,7 @@ def job(event, fn, *args):
     global busy
     if busy:
         raise ValueError("A model is already working. Try again shortly.")
-    busy = True
+    busy = "working" if event=="patch" else "thinking"
     log("Working locally…")
     worker(fn, *args, result=event)
 
@@ -124,6 +127,7 @@ def review(title, body, callback):
 
 
 def paste(text):
+    pet.react("working",4)
     hide()
     def capture():
         hwnd = user.GetForegroundWindow()
@@ -142,16 +146,22 @@ def command(text):
     show()
     log("You  /  "+text)
     clean = text.lower().rstrip(".!?")
-    if clean in ("hide","sleep","cancel","go to sleep"):
+    pet.react("idle")
+    if clean in ("sleep","go to sleep","take a nap"):
+        pet.react("sleeping")
+        hide()
+    elif clean in ("hide","cancel"):
         hide()
     elif clean in ("reminders","list reminders","show reminders"):
         log("\n".join(datetime.fromtimestamp(t).strftime("%a %I:%M %p")+"  "+s
                       for _,t,s in agenda.pending()) or "No reminders scheduled.")
     elif clean.startswith("remind me"):
         when, task = parse(text)
+        pet.react('happy',2.1)
         agenda.add(when, task)
         log(when.strftime("Reminder set for %a %d %b, %I:%M %p — ")+task, True)
     elif clean.startswith("open "):
+        pet.react('working',1.2)
         actions.launch(clean[5:])
         log("Opening "+clean[5:], True)
     elif clean.startswith("type "):
@@ -177,7 +187,16 @@ def dispatch(event, data):
     global busy, mic
     if event in ("plan","patch","answer","failed"):
         busy = False
-    if event == "status":
+    if event == "pet":
+        if data == "fallback":
+            pet.fallback()
+        elif data == "quit":
+            root.destroy()
+        elif data == "wake":
+            wake()
+        else:
+            command(data)
+    elif event == "status":
         status.set(data)
     elif event == "offline":
         mic = None
@@ -198,6 +217,7 @@ def dispatch(event, data):
     elif event == "capture":
         job("answer",brain.screen,data)
     elif event == "patch":
+        pet.react("happy",2.1)
         path, raw, new, diff = data
         review("Apply repair",str(path)+"\n\n"+diff,lambda: log("Backup: "+str(actions.apply(path,raw,new))))
     elif event == "plan":
@@ -213,12 +233,14 @@ def dispatch(event, data):
             command(action+" "+value)
     else:
         show()
+        pet.react("happy" if event=="answer" else "idle",2.1)
         log(data,event=="answer")
 
 
 def poll():
     global last_check
     root.after(100,poll)
+    pet.tick(armed.is_set(),voice.speaking.is_set(),busy)
     if user.GetAsyncKeyState(0x42) & 0x8000 and user.GetAsyncKeyState(0x11) & 0x8000 and user.GetAsyncKeyState(0x12) & 0x8000:
         wake()
     try:
@@ -234,6 +256,7 @@ def poll():
                 if due <= time.time() and key not in alerts:
                     alerts.add(key)
                     show()
+                    pet.react("happy",4)
                     root.bell()
                     log("Reminder  /  "+task,True)
                     messagebox.showinfo("Bablu • Reminder",task,parent=root)
@@ -253,14 +276,14 @@ if __name__ == "__main__":
     root.title("MR. BABLU")
     rect = wintypes.RECT()
     user.SystemParametersInfoW(48,0,ctypes.byref(rect),0)
-    root.geometry(f"408x380+{max(0,rect.right-438)}+{max(0,rect.bottom-430)}")
+    root.geometry(f"408x380+{max(0,rect.right-534)}+{max(0,rect.bottom-430)}")
     root.attributes("-topmost",True)
     bg = "#111629"
     root.configure(bg=bg,padx=16,pady=12)
     root.protocol("WM_DELETE_WINDOW",hide)
     status = tk.StringVar(value="Microphone off")
     audio = tk.BooleanVar(value=True)
-    tk.Label(root,text="BABLU    /    LOCAL COPILOT",fg="#73ead4",bg=bg,font=("Segoe UI",13,"bold")).pack(anchor="w")
+    tk.Label(root,text="Bablu    •    Desktop assistant",fg="#73ead4",bg=bg,font=("Segoe UI",13,"bold")).pack(anchor="w")
     tk.Label(root,textvariable=status,fg="white",bg=bg).pack(anchor="w",pady=4)
     bar = tk.Frame(root,bg=bg)
     bar.pack(side="bottom",fill="x",pady=6)
@@ -285,10 +308,14 @@ if __name__ == "__main__":
     output = scrolledtext.ScrolledText(root,bg="#1d2540",fg="#edf3ff",font=("Segoe UI",11),wrap="word",relief="flat",padx=10,pady=10)
     output.pack(fill="both",expand=True)
     log("Ctrl + Alt + B  /  Bring me back\n\nTry “Open YouTube”, “Type hello”, “Fix my code” or “Remind me at 3 PM to study”.")
+    pet = Companion(root,rect,send)
     last_check = deadline = 0
     if "--text" not in sys.argv:
         toggle_mic()
     if "--smoke" in sys.argv:
-        root.after(600,root.destroy)
+        root.after(2400,root.destroy)
     poll()
-    root.mainloop()
+    try:
+        root.mainloop()
+    finally:
+        pet.close()
