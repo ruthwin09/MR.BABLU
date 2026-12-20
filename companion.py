@@ -88,7 +88,7 @@ class Companion:
             self.react("idle")
         state = ("speaking" if speaking else "listening" if listening else
                  busy if busy else self.rest)
-        if self.rest in REACTIONS and not listening and (not busy or self.rest=="alarm"):
+        if not speaking and not busy and (self.until or self.rest in REACTIONS):
             state = self.rest
         if state == self.state:
             return
@@ -137,7 +137,9 @@ class Native:
         t = now-self.start
         blend = min(t/.36,1)
         blend = blend*blend*(3-2*blend)
-        frame = frames[int(t/duration*60)%60]
+        phase = (t/duration%1)*60
+        index = int(phase)
+        frame = [a+(b-a)*(phase-index) for a,b in zip(frames[index],frames[index+1])]
         self.pose = [a+(b-a)*blend for a,b in zip(self.previous,frame)]
         angle,y,jaw,bounce,ear = self.pose
         s = self.svg
@@ -152,10 +154,15 @@ class Native:
         else:
             s = s.split('<g id="badge"')[0]+"</svg>"
         for key,mode in dict(pc="working",dots="thinking",heart="happy",sound="listening").items():
-            if mode != self.state and not (mode=='working' and mode_name=='working'):
+            if mode != self.state and not (mode=='working' and mode_name in ('working','scout_working')):
                 s = re.sub(fr'<g id="{key}".*?</g>|<path id="{key}".*?/>',"",s,flags=re.S)
-        if self.state=="sleeping" or now%4.8<.14:
+        if mode_name == "scout_working":
+            s = s.replace('id="bar"', f'id="bar" transform="translate(82 0) scale({.6+.4*math.sin(t*5)} 1) translate(-82 0)"')
+        if mode_name == "sleeping":
             s = re.sub(r'<g class="eye">.*?</g></g>',"",s,flags=re.S)
+        else:
+            blink = min(1, .08+abs(now%4.8-.1)*10)
+            s = s.replace('class="eye"',f'class="eye" transform="translate(0 94) scale(1 {blink}) translate(0 -94)"')
         for key,transform in dict(head=f"translate(0 {y}) rotate({angle} 100 140)",
                                   pet=f"translate(0 {bounce})",
                                   side=f"rotate({ear} 50 55)",
@@ -165,4 +172,4 @@ class Native:
             pix = doc[0].get_pixmap(matrix=pymupdf.Matrix(.415,.415),alpha=True)
             self.photo = tk.PhotoImage(data=pix.tobytes("png"))
         self.label.configure(image=self.photo)
-        self.win.after(65 if self.state in ("idle","sleeping") else 40,self.draw)
+        self.win.after(50 if self.state in ("idle","sleeping") else 33,self.draw)

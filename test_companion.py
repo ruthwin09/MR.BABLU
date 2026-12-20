@@ -44,3 +44,12 @@ class PetTests(unittest.TestCase):
             frames=clips[name][1]
             self.assertEqual(frames[0],frames[-1])
             self.assertGreater(len({tuple(frame) for frame in frames}),10)
+
+    def test_continuous_reaction(self):
+        self.pet.react("done",2)
+        self.pet.tick(True,False,False)
+        self.assertEqual(self.pet.state,"done")
+        self.pet.tick(True,True,False)
+        self.assertEqual(self.pet.state,"speaking")
+        self.pet.tick(False,False,"scout_working")
+        self.assertEqual(self.pet.state,"scout_working")
