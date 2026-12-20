@@ -20,9 +20,13 @@ def wake(text):
 
 def load_qwen(size="0.6B", download=False):
     from huggingface_hub import snapshot_download
+    path = snapshot_download("Qwen/Qwen3-ASR-"+size, local_files_only=not download, max_workers=2)
+    from pathlib import Path
+    if not any(Path(path).glob("*.safetensors")):
+        raise FileNotFoundError("Qwen speech weights missing. Run Repair-Bablu.cmd.")
     import torch
     from qwen_asr import Qwen3ASRModel
-    path = snapshot_download("Qwen/Qwen3-ASR-"+size, local_files_only=not download, max_workers=2)
+    torch.set_num_threads(min(4, os.cpu_count() or 1))
     return Qwen3ASRModel.from_pretrained(path, dtype=torch.float32, device_map="cpu",
                                         max_inference_batch_size=1, max_new_tokens=256)
 

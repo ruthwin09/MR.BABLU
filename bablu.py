@@ -32,6 +32,7 @@ alerts = set()
 voice_only = False
 standby = False
 fallback = False
+speech_engine = "Starting microphone"
 panel = None
 bubble = None
 scout = None
@@ -389,6 +390,14 @@ def command(text):
             pet.react("cancelled",2)
             log("I only use Google Chrome. Say open Chrome to launch it.",True)
             return
+        if voice_only and clean in ("speech status","microphone status"):
+            if not mic or mic.is_set():
+                log("The microphone is off.",True)
+            elif speech_engine == "Windows speech ready":
+                log("Windows speech is ready for preset commands. Run Repair-Bablu.cmd for Qwen dictation.",True)
+            else:
+                log(speech_engine,True)
+            return
         if voice_only and clean=="vision status":
             import visual
             worker(visual.status,result="vision_status")
@@ -555,7 +564,7 @@ def dispatch(event, data):
 
 
 def handle(event, data):
-    global busy, mic, fallback, focus_request
+    global busy, mic, fallback, focus_request, speech_engine
     if event in ("plan","patch","answer","failed"):
         busy = False
     if event == "spoken":
@@ -585,6 +594,7 @@ def handle(event, data):
         else:
             command(data)
     elif event == "status":
+        speech_engine = data
         status.set(listening_status() if armed.is_set() and ("ready" in data.lower()) else data)
         if voice_only and sys.stdout:
             print(data,flush=True)
