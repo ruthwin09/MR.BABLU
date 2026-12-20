@@ -66,12 +66,28 @@ def hide():
     root.withdraw()
 
 
+def trace(event):
+    if "--diagnose" in sys.argv and sys.stdout:
+        print(event,flush=True)
+
+
+def cue():
+    import winsound
+    try:
+        winsound.Beep(880,110)
+    except RuntimeError:
+        winsound.MessageBeep()
+
+
 def wake():
     global deadline
     show()
     pet.react("idle")
     if not voice_only:
         entry.focus_set()
+    if voice_only and not armed.is_set():
+        worker(cue)
+        trace("wake accepted")
     armed.set()
     deadline = time.monotonic()+18
     status.set("Listening…  •  Say a command" if mic else "Microphone off • Type a command")
@@ -80,7 +96,7 @@ def wake():
 def log(text, read=False):
     if voice_only:
         if read:
-            worker(voice.speak,str(text)[:600])
+            worker(voice.speak,str(text)[:600],result="spoken")
         return
     output.configure(state="normal")
     output.insert("end", str(text)+"\n\n")
@@ -281,6 +297,9 @@ def dispatch(event, data):
     global busy, mic, fallback
     if event in ("plan","patch","answer","failed"):
         busy = False
+    if event == "spoken":
+        trace("speech playback complete")
+        return
     if event == "prompted":
         if approval.action:
             approval.deadline = time.monotonic()+18
@@ -322,7 +341,9 @@ def dispatch(event, data):
         else:
             wake()
     elif event == "command":
+        trace("command received")
         command(data)
+        trace("command dispatched")
     elif event == "capture":
         job("answer",brain.screen,data)
     elif event == "patch":
@@ -401,6 +422,7 @@ def poll():
                     agenda.dismiss(key)
                     alerts.discard(key)
     except Exception as e:
+        trace(type(e).__name__)
         pet.react("error",3)
         show()
         log("I could not do that. Please try again." if voice_only else e,voice_only)
