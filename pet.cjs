@@ -30,7 +30,7 @@ app.whenReady().then(()=>{
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('will-navigate',e=>e.preventDefault());
   win.webContents.on('console-message',(e,details)=>{
-    if(details.message==='bablu:wake')console.log('wake');
+    if(details.message==='bablu:wake')console.log('panel');
   });
   win.webContents.on('context-menu',()=>Menu.buildFromTemplate(
     ['Wake','Hide','Sleep','Quit'].map(label=>({label,click:()=>console.log(label.toLowerCase())}))
