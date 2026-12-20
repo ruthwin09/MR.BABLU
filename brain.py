@@ -1,4 +1,5 @@
 import json
+import time
 import local_chat
 import base64
 import io
@@ -17,7 +18,7 @@ MODELS = {
 def request(endpoint, body=None):
     data = json.dumps(body).encode() if body else None
     client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with client.open("http://127.0.0.1:11434/api/"+endpoint, data, timeout=150 if body else 4) as res:
+    with client.open("http://127.0.0.1:11434/api/"+endpoint, data, timeout=120 if body else 0.6) as res:
         return json.load(res)
 
 
@@ -42,13 +43,39 @@ def ask(kind, prompt, picture=None):
         raise
 
 
+_tags = None
+_refresh = 0
+
+
+def inventory():
+    global _tags, _refresh
+    now = time.monotonic()
+    if now >= _refresh:
+        try:
+            _tags = {item["name"] for item in request("tags")["models"]}
+        except OSError:
+            _tags = None
+        _refresh = now+10
+    if _tags is None:
+        raise ConnectionError("Ollama offline")
+    return _tags
+
+
 def ollama(kind, prompt, picture=None):
-    tags = {item["name"] for item in request("tags")["models"]}
+    tags = inventory()
+    last_error = None
     for model in MODELS[kind]:
         if model in tags or model+":latest" in tags:
-            break
-    else:
-        raise RuntimeError("Install with ollama pull "+MODELS[kind][0])
+            try:
+                return generate(model,kind,prompt,picture)
+            except (OSError,ValueError,KeyError) as exc:
+                last_error = exc
+    if last_error:
+        raise RuntimeError("No working model for "+kind) from last_error
+    raise RuntimeError("Install with ollama pull "+MODELS[kind][0])
+
+
+def generate(model,kind,prompt,picture=None):
     body = dict(model=model, prompt=prompt, stream=False, keep_alive="90s",
                 options=dict(num_ctx=8192 if kind == "code" else 4096, temperature=0.1))
     if picture:
@@ -56,6 +83,8 @@ def ollama(kind, prompt, picture=None):
     if kind == "plan":
         body.update(format="json", think=False)
     answer = request("generate", body)["response"].strip()
+    if kind == "plan":
+        json.loads(answer)
     if not answer:
         raise ValueError("Empty model reply. Try a shorter request.")
     return answer
