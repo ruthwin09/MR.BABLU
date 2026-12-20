@@ -8,7 +8,7 @@ from pathlib import Path
 
 from overlay import nonactivating
 
-WIDTH, HEIGHT = 76, 58
+WIDTH, HEIGHT = 51, 39
 ASSETS = Path(__file__).with_name("assets")/"ufo"
 
 
@@ -84,7 +84,7 @@ class Scout:
         self.win.configure(bg="#010203", takefocus=False)
         self.label = tk.Label(self.win,bg="#010203",bd=0,highlightthickness=0,takefocus=False)
         self.label.pack(fill="both",expand=True)
-        self.frames = [tk.PhotoImage(file=str(p)).subsample(2,2)
+        self.frames = [tk.PhotoImage(file=str(p)).subsample(3,3)
                        for p in sorted(ASSETS.glob("frame_*.png"))]
         if not self.frames:
             self.win.destroy()
