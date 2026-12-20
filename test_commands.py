@@ -28,7 +28,7 @@ class Commands(unittest.TestCase):
         app.pet.react.assert_called_with("clock",3)
 
     def test_tasks(self):
-        for text, expected in [("math 4+5","math"),("code a loop","coding"),("chat hi","chat")]:
+        for text, expected in [("math 4+5","math"),("code a loop","coding"),("chat explain gravity","chat")]:
             app.busy = False
             app.command(text)
             self.assertEqual(app.busy,expected)
@@ -53,3 +53,16 @@ class Commands(unittest.TestCase):
         review.call_args.args[2]()
         apply.assert_called_once()
         app.pet.react.assert_called_with("done",2.5)
+
+    def test_name(self):
+        for text in ("whats your name","What's your name?","who are you","hello"):
+            app.command(text)
+            self.assertIn("Bablu",app.log.call_args.args[0])
+            self.assertTrue(app.log.call_args.args[1])
+        app.worker.assert_not_called()
+
+    @patch("brain.request",side_effect=ConnectionRefusedError)
+    @patch("local_chat.reply",return_value="New Delhi")
+    def test_no_ollama(self,reply,request):
+        self.assertEqual(app.brain.plan("Capital of India?"),("reply","New Delhi"))
+        reply.assert_called_once_with("Capital of India?")
