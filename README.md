@@ -1,6 +1,6 @@
 # MR. BABLU
 
-Only the animated pug appears by default. Say **Hey Bablu**, wait for the listening pose, then say **open YouTube**. Say **quit Bablu** after waking to stop the app and microphone. Sleep leaves wake detection active. No speaker authentication is performed.
+Only the animated pug appears by default. Click Bablu to open the prompt panel. Press Enter to send a command or Escape to hide it. Settings controls the microphone, spoken replies, wake beep, listening duration and automatic dismissal. Preferences are saved in %LOCALAPPDATA%\MrBablu\settings.json. The conversation is kept in memory until cleared or closed. Turning off the microphone keeps typed commands available. Voice wake leaves the panel hidden. Say **Hey Bablu**, wait for the listening pose, then say **open YouTube**. Say **quit Bablu** after waking to stop the app and microphone. Sleep leaves wake detection active. No speaker authentication is performed.
 
 ### Built-in Windows voice mode
 
@@ -14,7 +14,7 @@ With Python, Tk and PyMuPDF installed, launch with **pythonw bablu.py**. If Whis
 
 ### Full model setup
 
-Free-form requests require Whisper. AI tasks additionally need the corresponding Ollama model. In voice mode set BABLU_SOURCE to a specific source file for repair requests. Small changes are read aloud before confirmation and larger changes are declined. Reminders are spoken without a pop-up. Use --text only for the optional diagnostic panel and visual diff review.
+Free-form requests require Whisper. AI tasks additionally need the corresponding Ollama model. In voice mode set BABLU_SOURCE to a specific source file for repair requests. Small changes are read aloud before confirmation and larger changes are declined. Reminders are spoken without a pop-up. Use --text only for the legacy diagnostic panel.
 
  Install Python 3.11 x64 with the Python launcher and [Ollama](https://ollama.com/download/windows). Start Ollama, then open PowerShell in this repository.
 
@@ -60,7 +60,7 @@ Run **python -m unittest -v** and **python bablu.py --text --smoke** for offline
 
 ## Animated taskbar companion
 
-The seated 96 × 108 pug uses the SVG and Blender curves from [BABLU-model](https://github.com/ruthwin09/BABLU-model/tree/main/bubblu). Close the separate standalone pet before launching to avoid duplicates. No Blender installation is needed. Click the pet to wake it, or right-click for Wake, Hide, Sleep and Quit. Say “go to sleep” for closed eyes. Sleep hides the panel but leaves wake detection enabled. Quit ends the listener.
+The seated 96 × 108 pug uses the SVG and Blender curves from [BABLU-model](https://github.com/ruthwin09/BABLU-model/tree/main/bubblu). Close the separate standalone pet before launching to avoid duplicates. No Blender installation is needed. Click the pet to enter a prompt, or right-click for Wake, Hide, Sleep and Quit. Say “go to sleep” for closed eyes. Sleep hides the panel but leaves wake detection enabled. Quit ends the listener.
 
 The pet listens on wake and thinks during AI requests. Each command pairs one of seven body poses with a floating symbol. Brief command indicators remain visible during spoken confirmations.
 
