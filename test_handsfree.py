@@ -49,3 +49,17 @@ class VoiceTests(unittest.TestCase):
             dialog.assert_not_called()
             bablu.command("cancel")
             self.assertIsNone(bablu.approval.action)
+
+    def test_reconnect(self):
+        armed = threading.Event()
+        armed.set()
+        stop = Mock()
+        stop.is_set.return_value = False
+        stop.wait.side_effect = [False, True]
+        send = Mock()
+        with patch.object(handsfree,"session") as run:
+            handsfree.listen(send,stop,armed)
+            self.assertEqual(run.call_count,2)
+        self.assertFalse(armed.is_set())
+        self.assertEqual([c.args[0] for c in stop.wait.call_args_list],[1,2])
+
