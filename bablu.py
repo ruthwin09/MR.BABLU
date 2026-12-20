@@ -233,6 +233,23 @@ def command(text):
     show()
     log("You  /  "+text)
     clean = text.lower().rstrip(".!?")
+    question = re.sub(r"^(?:hey bablu|bablu|chat)[, ]+", "",clean.replace("’","'"))
+    if not approval.action and not review_box and not paste_timer:
+        if question in ("who are you","what is your name","whats your name","what's your name",
+                        "tell me your name","your name","name","may i know your name","what should i call you"):
+            pet.react("happy",2)
+            log("My name is Bablu. I'm your desktop assistant.",True)
+            return
+        if question in ("hi","hello","hey","how are you","are you listening","are you working"):
+            pet.react("happy",2)
+            log("Hi, I'm Bablu. I'm listening.",True)
+            return
+        if question in ("what can you do","help"):
+            log("I can open apps, set reminders and type for you. Try open YouTube or list reminders.",True)
+            return
+        if question in ("which model are you using","model status","models"):
+            job("answer",brain.model_status,"status")
+            return
     if voice_only:
         clean = handsfree.normalize(clean)
         if approval.action:
