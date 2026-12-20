@@ -1,15 +1,21 @@
 import os
 import re
 import threading
+import time
 from collections import deque
 
 speaking = threading.Event()
 lock = threading.Lock()
 pipeline = None
+last_spoken = 0.0
+
+
+def speech_blocked():
+    return speaking.is_set() or time.monotonic() - last_spoken < .35
 
 
 def wake(text):
-    return re.search(r"\b(?:hey|hi|hay|he)[ ,\-]+(?:bablu|babloo|bublu|babloo|babu|bubble|bab lu)\b[ ,.!?]*", text, re.I)
+    return re.search(r"\b(?:hey|hi|hay|he)[ ,\-]+(?:bablu|babloo|bublu|babu|bubble|bab lu|bub lu|bab loo|bob lu|bob loo|bub loo)\b[ ,.!?]*", text, re.I)
 
 
 def listen(send, stop, armed):
@@ -28,7 +34,7 @@ def listen(send, stop, armed):
         with sd.InputStream(samplerate=16000, channels=1, dtype="float32", blocksize=1600) as mic:
             while not stop.is_set():
                 block = mic.read(1600)[0][:, 0].copy()
-                if speaking.is_set():
+                if speech_blocked():
                     frames.clear()
                     recent.clear()
                     continue
@@ -65,7 +71,7 @@ def listen(send, stop, armed):
                     segments, _ = model.transcribe(audio, beam_size=1, language=None if active else "en",
                                                condition_on_previous_text=False, vad_filter=True)
                     text = "".join(s.text for s in segments).strip()
-                if stop.is_set() or not text:
+                if stop.is_set() or speech_blocked() or not text:
                     continue
                 hit = wake(text)
                 if hit:
@@ -73,14 +79,13 @@ def listen(send, stop, armed):
                     send("wake", "")
                     text = text[hit.end():].strip()
                 if armed.is_set() and text and (hit or active):
-                    armed.clear()
                     send("command", text)
     except Exception as exc:
         send("offline", str(exc))
 
 
 def speak(text):
-    global pipeline
+    global pipeline, last_spoken
     import subprocess
     with lock:
         speaking.set()
@@ -133,4 +138,5 @@ $b=$m.GetData()
                     w.writeframes(result.stdout)
                 winsound.PlaySound(buf.getvalue(), winsound.SND_MEMORY | winsound.SND_NODEFAULT)
         finally:
+            last_spoken = time.monotonic()
             speaking.clear()

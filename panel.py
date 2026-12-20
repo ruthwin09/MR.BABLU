@@ -3,7 +3,7 @@ import tkinter as tk
 
 
 BG, CARD, TEXT, MUTED, WHITE = "#080808","#202020","#f7f7f7","#aaaaaa","#ffffff"
-DEFAULTS = dict(mic=True, speak=True, text_replies=True, beep=True, dismiss=True, delay=18)
+DEFAULTS = dict(mic=True, speak=True, text_replies=True, continuous=True, beep=True, dismiss=True, delay=18)
 
 
 class Panel:
@@ -57,13 +57,13 @@ class Panel:
         self.log("Ask me anything.")
         self.settings = tk.Frame(body,bg=BG)
         self.vars = {}
-        for key,label in (("mic","Listen for Hey Bablu"),("speak","Speak replies"),("text_replies","Show replies above Bablu"),("beep","Beep when I wake Bablu"),
+        for key,label in (("mic","Listen for Hey Bablu"),("continuous","Keep listening after wake"),("speak","Speak replies"),("text_replies","Show replies above Bablu"),("beep","Beep when I wake Bablu"),
                           ("dismiss","Hide panel when I click away")):
             var = self.vars[key] = tk.BooleanVar(value=self.options[key])
             tk.Checkbutton(self.settings,text=label,variable=var,bg=BG,fg=TEXT,selectcolor=CARD,
                 activebackground=BG,activeforeground=WHITE,font=("Segoe UI",-13),anchor="w",
                 command=lambda k=key:self.save(k,self.vars[k].get())).pack(fill="x",pady=1)
-        tk.Scale(self.settings,from_=5,to=45,font=("Segoe UI",-12),label="Listening time (seconds)",orient="horizontal",
+        tk.Scale(self.settings,from_=5,to=45,font=("Segoe UI",-12),label="Single-command timeout (seconds)",orient="horizontal",
                  bg=BG,fg=TEXT,troughcolor=CARD,highlightthickness=0,variable=self.delay_var(),
                  command=lambda n:self.save("delay",int(n))).pack(fill="x")
         button(self.settings,"Clear conversation",self.clear).pack(anchor="w",pady=6)
@@ -72,7 +72,7 @@ class Panel:
         root.protocol("WM_DELETE_WINDOW",root.withdraw)
 
     def resize(self, settings):
-        h = 324 if settings else 188
+        h = 350 if settings else 188
         self.root.geometry(f"292x{h}+{max(0,self.rect.right-402)}+{max(0,self.rect.bottom-h-8)}")
 
     def delay_var(self):

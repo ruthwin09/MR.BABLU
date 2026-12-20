@@ -33,12 +33,24 @@ fallback = False
 panel = None
 bubble = None
 typed = job_typed = False
+hotkey_down = False
+deadline = 0
+
+
+def continuous():
+    return voice_only and (panel is None or panel.options.get("continuous", True))
+
+
+def listening_status():
+    return "Listening - say a command" if armed.is_set() else "Ready - say Hey Bablu"
 
 
 def setting(key,value):
-    global mic, fallback
+    global mic, fallback, deadline
     if key == "text_replies" and not value and bubble:
         bubble.hide()
+    if key == "continuous" and not value:
+        deadline = time.monotonic() + (panel.options["delay"] if panel else 18)
     if key != "mic":
         return
     if mic:
@@ -122,13 +134,13 @@ def cue():
         winsound.MessageBeep()
 
 
-def wake():
+def wake(beep=True):
     global deadline
     show()
     pet.react("idle")
     if not voice_only:
         entry.focus_set()
-    if voice_only and not armed.is_set() and (not panel or panel.options["beep"]):
+    if voice_only and beep and (not panel or panel.options["beep"]):
         worker(cue)
         trace("wake accepted")
     armed.set()
@@ -237,7 +249,8 @@ def paste(text):
 
 def command(text):
     global paste_timer, review_box
-    armed.clear()
+    if not continuous():
+        armed.clear()
     text = text.strip()
     if not text:
         return
@@ -247,6 +260,19 @@ def command(text):
     log("You  /  "+text)
     clean = text.lower().rstrip(".!?")
     question = re.sub(r"^(?:hey bablu|bablu|chat)[, ]+", "",clean.replace("’","'"))
+    if voice_only and question in ("stop listening","stop listening bablu","pause listening",
+                                   "stop","go to sleep","sleep","take a nap"):
+        if approval.action:
+            approval.resolve("cancel")
+        hide()
+        if question in ("go to sleep","sleep","take a nap"):
+            pet.react("sleeping")
+            if standby:
+                pet.conceal()
+        else:
+            pet.react("idle")
+            log("Paused. Say Hey Bablu to wake me again.",True)
+        return
     if not approval.action and not review_box and not paste_timer:
         if question in ("who are you","what is your name","whats your name","what's your name",
                         "tell me your name","your name","name","may i know your name","what should i call you"):
@@ -394,11 +420,13 @@ def handle(event, data):
         busy = False
     if event == "spoken":
         trace("speech playback complete")
+        if voice_only and mic and not mic.is_set():
+            status.set(listening_status())
         return
     if event == "prompted":
         if approval.action:
             approval.deadline = time.monotonic()+18
-            wake()
+            wake(beep=False)
         return
     if event == "pet":
         if data == "fallback":
@@ -417,7 +445,7 @@ def handle(event, data):
         else:
             command(data)
     elif event == "status":
-        status.set(data)
+        status.set(listening_status() if armed.is_set() and ("ready" in data.lower()) else data)
         if voice_only and sys.stdout:
             print(data,flush=True)
     elif event == "offline":
@@ -492,18 +520,20 @@ def handle(event, data):
 
 
 def poll():
-    global last_check
+    global last_check, hotkey_down
     root.after(100,poll)
-    pet.tick(armed.is_set(),voice.speaking.is_set(),busy)
-    if user.GetAsyncKeyState(0x42) & 0x8000 and user.GetAsyncKeyState(0x11) & 0x8000 and user.GetAsyncKeyState(0x12) & 0x8000:
+    pet.tick(armed.is_set() and not busy,voice.speaking.is_set(),busy)
+    pressed = bool(user.GetAsyncKeyState(0x42) & 0x8000 and user.GetAsyncKeyState(0x11) & 0x8000 and user.GetAsyncKeyState(0x12) & 0x8000)
+    if pressed and not hotkey_down:
         wake()
+    hotkey_down = pressed
     try:
         while not events.empty():
             dispatch(*events.get_nowait())
         if approval.action and time.monotonic()>approval.deadline:
             approval.resolve("cancel")
             pet.react("cancelled",1)
-        if armed.is_set() and time.monotonic()>deadline:
+        if armed.is_set() and not continuous() and time.monotonic()>deadline:
             armed.clear()
         if not armed.is_set() and status.get().startswith("Listening"):
             status.set("Ready • Say Hey Bablu")

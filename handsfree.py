@@ -18,10 +18,10 @@ def receive(text, armed, send):
     text = normalize(text)
     match = voice.wake(text)
     if match:
+        armed.set()
         send("wake","")
         text = text[match.end():].strip()
     if text and (match or armed.is_set()):
-        armed.clear()
         send("command",text)
 
 
@@ -32,7 +32,6 @@ def listen(send, stop, armed):
         session(send, stop, armed)
         if stop.is_set():
             return
-        armed.clear()
         send("status","Reconnecting Windows speech")
         if time.monotonic()-started > 20:
             delay = 1
@@ -57,7 +56,7 @@ def session(send, stop, armed):
                     return
                 if line.strip()=="ready":
                     send("status","Windows speech ready")
-                elif not voice.speaking.is_set():
+                elif not voice.speech_blocked():
                     receive(line,armed,send)
     except (OSError, subprocess.SubprocessError):
         return

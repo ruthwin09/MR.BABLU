@@ -17,7 +17,13 @@ class VoiceTests(unittest.TestCase):
         armed.set()
         handsfree.receive("remind me in ten seconds to drink water",armed,send)
         self.assertEqual(events[-1],("command","remind me in 10 seconds to drink water"))
-        self.assertFalse(armed.is_set())
+        self.assertTrue(armed.is_set())
+        handsfree.receive("what time is it",armed,send)
+        self.assertEqual(events[-1],("command","what time is it"))
+        self.assertEqual(sum(event=="wake" for event,_ in events),1)
+        armed.clear()
+        handsfree.receive("open chrome",armed,send)
+        self.assertEqual(events[-1],("command","what time is it"))
 
     def test_one_shot(self):
         a = handsfree.Approval()
@@ -60,6 +66,6 @@ class VoiceTests(unittest.TestCase):
         with patch.object(handsfree,"session") as run:
             handsfree.listen(send,stop,armed)
             self.assertEqual(run.call_count,2)
-        self.assertFalse(armed.is_set())
+        self.assertTrue(armed.is_set())
         self.assertEqual([c.args[0] for c in stop.wait.call_args_list],[1,2])
 
