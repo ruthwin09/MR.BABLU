@@ -39,7 +39,7 @@ class Companion:
             key = line.strip()
             if key.startswith("pose:"):
                 self.ready = True
-            if key in ("wake","quit","sleep","hide"):
+            if key in ("panel","wake","quit","sleep","hide"):
                 self.send("pet",key)
         self.send("pet","fallback")
 
@@ -97,7 +97,7 @@ class Native:
         self.win.geometry(f"96x108+{rect.right-102}+{rect.bottom-108}")
         self.label = tk.Label(self.win,bg="#010203",bd=0,cursor="hand2")
         self.label.pack(fill="both",expand=True)
-        self.label.bind("<Button-1>",lambda e:send("pet","wake"))
+        self.label.bind("<Button-1>",lambda e:send("pet","panel"))
         menu = tk.Menu(self.win,tearoff=False)
         for name in ("Wake","Hide","Sleep","Quit"):
             menu.add_command(label=name,command=lambda n=name:send("pet",n.lower()))
