@@ -46,6 +46,21 @@ Run **python -m unittest -v** and **python bablu.py --text --smoke** for offline
 
 The seated 96 × 108 pug uses the SVG and Blender curves from [BABLU-model](https://github.com/ruthwin09/BABLU-model/tree/main/bubblu). Close the separate standalone pet before launching to avoid duplicates. No Blender installation is needed. Click the pet to open the panel, or right-click for Wake, Hide, Sleep and Quit. Say “go to sleep” for closed eyes. Sleep hides the panel but leaves wake detection enabled. Stop mic turns off the listener.
 
-The pet listens on wake, thinks during AI requests, uses a laptop during file repairs or paste countdowns, speaks during audio playback, and shows a heart for reminders. Speech takes priority over other animations. The heart indicates a reaction, not confirmation that a code change was applied.
+The pet listens on wake and thinks during AI requests. Each command pairs one of seven body poses with a floating symbol. Brief command indicators remain visible during spoken confirmations.
+
+| Try saying | What you see |
+| --- | --- |
+| Open YouTube | Red play button and a happy bounce |
+| Open Google / Open Gmail | Magnifier / envelope |
+| Open GitHub / Code a loop | Laptop with code brackets |
+| Calculate 6 times 12 | Math symbols |
+| Explain my screen | Scan marks after approval |
+| Chat tell me a joke | Speech bubble |
+| Type hello | Clipboard for review, then keyboard during the three-second countdown |
+| Fix my code | Review, coding laptop, then a proposed change for approval |
+| Remind me at 3 PM to study | Clock when stored, swinging bell when due |
+| Cancel | Gray cross during a pending review or paste countdown |
+
+A green check means the repair was saved or the paste shortcut was sent. Bablu cannot confirm whether the destination accepted a paste. A red exclamation indicates an error. Cancel cannot undo a completed action.
 
 The app looks for Electron in the local node_modules or D:\BABLU-model\bubblu\node_modules. The bundled native renderer uses PyMuPDF with simplified colors when Electron is unavailable. To force native mode set $env:BABLU_NATIVE='1' in PowerShell. For a typed preview install pymupdf in the same Python environment first.
