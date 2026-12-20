@@ -5,7 +5,6 @@ import re
 import shutil
 import subprocess
 import tempfile
-import webbrowser
 from pathlib import Path
 from datetime import datetime
 from urllib.parse import quote_plus
@@ -21,7 +20,7 @@ def chrome_path():
     for base in ("ProgramFiles","ProgramFiles(x86)","LOCALAPPDATA"):
         if os.environ.get(base):
             exe = Path(os.environ[base])/"Google/Chrome/Application/chrome.exe"
-            if exe.is_file():
+            if exe.name.lower()=="chrome.exe" and exe.is_file():
                 return exe
     try:
         import winreg
@@ -32,7 +31,7 @@ def chrome_path():
                     with winreg.OpenKey(hive, key_name, 0, winreg.KEY_READ | view) as key:
                         value = winreg.QueryValue(key, None)
                     exe = Path(os.path.expandvars(value.strip('"')))
-                    if exe.is_file():
+                    if exe.name.lower()=="chrome.exe" and exe.is_file():
                         return exe
                 except (OSError, ValueError):
                     continue
@@ -90,11 +89,7 @@ def launch(name):
         url = SITES[name]
     else:
         raise ValueError("Available: "+", ".join(["chrome",*SITES,*APPS]))
-    try:
-        os.startfile(url)
-    except OSError:
-        if not webbrowser.open(url):
-            raise OSError("Default browser could not be opened.")
+    open_chrome(url)
 
 
 def dictate(text, target):

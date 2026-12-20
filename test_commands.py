@@ -102,3 +102,15 @@ class Commands(unittest.TestCase):
         app.actions.launch("chrome search c++ tutorials")
         shell.assert_called_once_with("chrome.exe","open",
             arguments='--new-window "https://www.google.com/search?q=c%2B%2B+tutorials"')
+
+    @patch("actions.os.startfile")
+    @patch("actions.chrome_path",return_value="chrome.exe")
+    def test_chrome_only(self,path,shell):
+        for name in ("youtube","github","gmail","google","google dogs","youtube music"):
+            app.actions.launch(name)
+            self.assertEqual(shell.call_args.args[0],"chrome.exe")
+            self.assertIn("https://",shell.call_args.kwargs["arguments"])
+        for name in ("edge","microsoft edge","msedge.exe"):
+            with self.assertRaises(ValueError):
+                app.actions.launch(name)
+        self.assertEqual(shell.call_count,6)
