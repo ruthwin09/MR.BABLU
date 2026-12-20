@@ -13,8 +13,10 @@ body{margin:0;overflow:hidden}svg{display:block;width:100%;height:100vh;cursor:p
 #bar{animation:load 1s infinite alternate;transform-origin:82px 219px}
 @keyframes load{from{scale:.2 1}}
 @media(prefers-reduced-motion:reduce){svg *{animation:none!important;transition:none!important}}
+body[data-action] #dots,body[data-action] #sound,body[data-action] #heart{opacity:0}
+body[data-action="thinking"] #dots,body[data-action="listening"] #sound,body[data-action="happy"] #heart{opacity:1}
 </style>
-<svg viewBox="0 0 200 260" xmlns="http://www.w3.org/2000/svg" role="button" tabindex="0" aria-label="Bubblu, click to change action">
+<svg viewBox="0 0 200 260" xmlns="http://www.w3.org/2000/svg" role="button" tabindex="0" aria-label="Bubblu, click to wake">
 <defs>
 <linearGradient id="fur" x2=".25" y2="1"><stop stop-color="#fff3d6"/><stop offset=".6" stop-color="#f8dbac"/><stop offset="1" stop-color="#cc9670"/></linearGradient>
 <linearGradient id="dark" x2=".4" y2="1"><stop stop-color="#82685a"/><stop offset="1" stop-color="#392b29"/></linearGradient>
@@ -55,7 +57,12 @@ body{margin:0;overflow:hidden}svg{display:block;width:100%;height:100vh;cursor:p
 <g id="sound" fill="none" stroke="#55ddd2" stroke-width="6"><path d="M15 40Q7 48 13 57"/><path d="M10 26Q-2 39 4 55"/></g>
 <path id="heart" fill="#ff7489" d="M155 54C105 20 147 10 155 28C168 9 202 25 155 54Z"/>
 </g></g>
+<g id="badge" transform="translate(168 34)" opacity="0">
+<circle cx="0" cy="0" r="26" fill="#242945" stroke="white" stroke-width="4"/>
+<path id="glyph" d="M0 0" fill="none" stroke="white" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
 </svg>
+<script src="reactions.js"></script>
 <script src="motion.js"></script>
 <script>
 const states=Object.keys(clips);
@@ -64,7 +71,17 @@ const ears=document.querySelectorAll('#head use[href="#side"]');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let timer,start=0,pose=[5,0,1,0,0],previous=pose;
 window.setBubbluState=value=>{
- const state=String(value).toLowerCase();
+ const reaction=reactions[value];
+ const state=reaction?reaction[0]:String(value).toLowerCase();
+ const badge=document.getElementById('badge');
+ badge.setAttribute('opacity',reaction?'1':'0');
+ if(reaction){
+   badge.querySelector('circle').setAttribute('fill',reaction[1]);
+   const glyph=document.getElementById('glyph');
+   glyph.setAttribute('d',reaction[2]);
+   glyph.setAttribute('fill',value==='video'?'white':'none');
+ }
+ document.body.dataset.action=value;
  if(!states.includes(state))return false;
  previous=pose.slice();start=performance.now();
  clearTimeout(timer);document.body.className=state;
@@ -80,6 +97,9 @@ function animate(now){
  const t=reduced.matches?1:Math.min(1,elapsed/360);
  const blend=t*t*(3-2*t);
  pose=frames[i].map((a,j)=>previous[j]+(a+(frames[i+1][j]-a)*f-previous[j])*blend);
+ const action=document.body.dataset.action;
+ const wave=reduced.matches?0:Math.sin(elapsed/180);
+ document.getElementById('badge').setAttribute('transform','translate(168 '+(34+4*wave)+') rotate('+(action==='alarm'?22*wave:0)+')');
  const [angle,y,open,bounce,flick]=pose;
  head.setAttribute('transform','translate(0 '+y+') rotate('+angle+' 100 140)');
  pet.setAttribute('transform','translate(0 '+bounce+')');
