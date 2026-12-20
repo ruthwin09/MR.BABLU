@@ -11,6 +11,7 @@ from tkinter import filedialog, messagebox, scrolledtext
 from datetime import datetime
 from pathlib import Path
 from panel import Panel
+from reply_bubble import ReplyBubble
 from companion import Companion
 import handsfree
 import actions, brain, hands, voice
@@ -30,11 +31,14 @@ voice_only = False
 standby = False
 fallback = False
 panel = None
+bubble = None
 typed = job_typed = False
 
 
 def setting(key,value):
     global mic, fallback
+    if key == "text_replies" and not value and bubble:
+        bubble.hide()
     if key != "mic":
         return
     if mic:
@@ -64,7 +68,7 @@ def ask_voice(prompt, callback):
     approval.request(callback)
     pet.react("review")
     if panel:
-        panel.log(prompt+". Confirm or cancel.")
+        log(prompt+". Confirm or cancel.")
         if not panel.options["speak"]:
             panel.open()
             return
@@ -100,6 +104,8 @@ def show():
 
 def hide():
     armed.clear()
+    if bubble:
+        bubble.hide()
     root.withdraw()
 
 
@@ -134,6 +140,8 @@ def log(text, read=False):
     if voice_only:
         if panel:
             panel.log(text)
+        if bubble and panel and panel.options.get("text_replies", True) and not str(text).startswith("You  /"):
+            bubble.show(text)
         if read and (not panel or panel.options["speak"]):
             worker(voice.speak,str(text)[:600],result="spoken")
         return
@@ -234,6 +242,8 @@ def command(text):
     if not text:
         return
     show()
+    if bubble:
+        bubble.hide()
     log("You  /  "+text)
     clean = text.lower().rstrip(".!?")
     question = re.sub(r"^(?:hey bablu|bablu|chat)[, ]+", "",clean.replace("’","'"))
@@ -395,6 +405,8 @@ def handle(event, data):
             pet.fallback()
         elif data == "panel":
             if panel:
+                if bubble:
+                    bubble.hide()
                 panel.open()
             else:
                 show()
@@ -472,7 +484,7 @@ def handle(event, data):
         pet.react("happy" if event=="answer" else "error",2.1)
         if voice_only and event in ("error","failed"):
             if panel and event=="error":
-                panel.log("Action unavailable. Check your settings.")
+                log("Action unavailable. Check your settings.")
             if event=="failed":
                 log("I could not finish that task. Check the local model or try again.",True)
             return
@@ -539,6 +551,7 @@ if __name__ == "__main__":
         status = tk.StringVar()
         panel = Panel(root,rect,home/"settings.json",lambda text:send("typed",text),setting,status)
         pet = Companion(root,rect,send,standby=standby)
+        bubble = ReplyBubble(root,rect,panel.open)
         last_check = deadline = 0
         mic = threading.Event()
         if "--smoke" in sys.argv:
