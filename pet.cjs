@@ -1,7 +1,7 @@
 const {app,BrowserWindow,screen,Menu}=require('electron');
 const path=require('node:path');
 const readline=require('node:readline');
-const states=new Set(['idle','thinking','working','speaking','happy','sleeping','listening']);
+const states=new Set(['video','browse','mail','typing','coding','math','scan','clock','alarm','review','done','error','cancelled','chat','idle','thinking','working','speaking','happy','sleeping','listening']);
 app.setPath('userData',path.join(app.getPath('temp'),'MR-Bablu-Pet'));
 app.disableHardwareAcceleration();
 const input=readline.createInterface({input:process.stdin});
