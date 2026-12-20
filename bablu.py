@@ -11,6 +11,7 @@ from tkinter import filedialog, messagebox, scrolledtext
 from datetime import datetime
 from pathlib import Path
 from companion import Companion
+import handsfree
 import actions, brain, hands, voice
 from reminders import Agenda, parse
 
@@ -24,6 +25,15 @@ paste_timer = None
 review_box = None
 target = None
 alerts = set()
+voice_only = False
+fallback = False
+approval = handsfree.Approval()
+
+
+def ask_voice(prompt, callback):
+    approval.request(callback)
+    pet.react("review")
+    worker(voice.speak,prompt+". Say confirm or cancel.",result="prompted")
 
 
 def send(event, data):
@@ -45,6 +55,8 @@ def show():
     global target
     if root.state() != "normal":
         target = user.GetForegroundWindow()
+    if voice_only:
+        return
     root.deiconify()
     root.lift()
 
@@ -58,13 +70,18 @@ def wake():
     global deadline
     show()
     pet.react("idle")
-    entry.focus_set()
+    if not voice_only:
+        entry.focus_set()
     armed.set()
     deadline = time.monotonic()+18
     status.set("Listening…  •  Say a command" if mic else "Microphone off • Type a command")
 
 
 def log(text, read=False):
+    if voice_only:
+        if read:
+            worker(voice.speak,str(text)[:600])
+        return
     output.configure(state="normal")
     output.insert("end", str(text)+"\n\n")
     output.see("end")
@@ -163,6 +180,45 @@ def command(text):
     show()
     log("You  /  "+text)
     clean = text.lower().rstrip(".!?")
+    if voice_only:
+        clean = handsfree.normalize(clean)
+        if approval.action:
+            if not approval.resolve(clean):
+                pet.react("cancelled",2)
+                log("Cancelled.",True)
+            return
+        if clean in ("quit bablu","exit bablu"):
+            root.destroy()
+            return
+        if clean == "what time is it":
+            log(datetime.now().strftime("%I:%M %p"),True)
+            return
+        if clean == "help":
+            log("Try open YouTube, open calculator, type hello, list reminders, or remind me in ten seconds to drink water.",True)
+            return
+        if clean.startswith("type "):
+            hwnd = user.GetForegroundWindow()
+            value = text[5:].rstrip(".")
+            if len(value)>240 or not value.isprintable():
+                log("Please dictate a short single line.",True)
+                return
+            def write():
+                handsfree.type_text(value,hwnd)
+                pet.react("done",2)
+            ask_voice("Type into the current window. "+value,write)
+            return
+        if clean.startswith("remind me"):
+            text = clean
+        if re.match(r"(fix|debug|repair)\b",clean):
+            source = os.getenv("BABLU_SOURCE")
+            if not source or not Path(source).is_file():
+                log("Set BABLU SOURCE to the source file you want me to repair first.",True)
+                return
+            ask_voice("Analyze "+Path(source).name,lambda:job("patch",actions.repair,Path(source),text))
+            return
+        if "screen" in clean and not clean.startswith("remind me"):
+            ask_voice("Capture your primary screen for local analysis",lambda:job("answer",brain.screen,text))
+            return
     if review_box or paste_timer:
         if clean != "cancel":
             log("Finish the pending action or say cancel first.")
@@ -184,7 +240,7 @@ def command(text):
     elif clean in ("reminders","list reminders","show reminders"):
         pet.react("clock",3)
         log("\n".join(datetime.fromtimestamp(t).strftime("%a %I:%M %p")+"  "+s
-                      for _,t,s in agenda.pending()) or "No reminders scheduled.")
+                      for _,t,s in agenda.pending()) or "No reminders scheduled.",True)
     elif clean.startswith("remind me"):
         when, task = parse(text)
         agenda.add(when, task)
@@ -222,9 +278,14 @@ def command(text):
 
 
 def dispatch(event, data):
-    global busy, mic
+    global busy, mic, fallback
     if event in ("plan","patch","answer","failed"):
         busy = False
+    if event == "prompted":
+        if approval.action:
+            approval.deadline = time.monotonic()+18
+            wake()
+        return
     if event == "pet":
         if data == "fallback":
             pet.fallback()
@@ -236,7 +297,17 @@ def dispatch(event, data):
             command(data)
     elif event == "status":
         status.set(data)
+        if voice_only and sys.stdout:
+            print(data,flush=True)
     elif event == "offline":
+        if voice_only:
+            if not fallback:
+                fallback = True
+                worker(handsfree.listen,send,mic,armed)
+            else:
+                pet.react("error")
+                log("Microphone unavailable. Check Windows speech permissions.",True)
+            return
         mic = None
         mic_button.config(text="Start mic")
         status.set("Voice unavailable • Type below")
@@ -260,6 +331,12 @@ def dispatch(event, data):
             backup = actions.apply(path,raw,new)
             pet.react("done",2.5)
             log("Backup: "+str(backup))
+        if voice_only:
+            if len(diff)>400:
+                log("This change is too long to review by voice. No file was changed.",True)
+            else:
+                ask_voice("Apply changes to "+path.name+". "+diff.replace("+"," plus ").replace("-"," minus "),save)
+            return
         review("Apply repair",str(path)+"\n\n"+diff,save)
     elif event == "pasted":
         pet.react("done",2)
@@ -271,13 +348,21 @@ def dispatch(event, data):
         elif action == "math":
             job("answer",brain.ask,"math",value)
         elif action == "remind":
-            if parse(value) and messagebox.askyesno("Schedule reminder?",value):
+            if voice_only:
+                ask_voice(value,lambda:command(value))
+            elif parse(value) and messagebox.askyesno("Schedule reminder?",value):
                 command(value)
+        elif voice_only and action=="open":
+            ask_voice("Open "+value,lambda:command("open "+value))
         elif action == "type" or messagebox.askyesno("Open application?",value):
             command(action+" "+value)
     else:
         show()
         pet.react("happy" if event=="answer" else "error",2.1)
+        if voice_only and event in ("error","failed"):
+            if event=="failed":
+                log("I could not finish that task. Check the local model or try again.",True)
+            return
         log(data,event=="answer")
 
 
@@ -290,6 +375,9 @@ def poll():
     try:
         while not events.empty():
             dispatch(*events.get_nowait())
+        if approval.action and time.monotonic()>approval.deadline:
+            approval.resolve("cancel")
+            pet.react("cancelled",1)
         if armed.is_set() and time.monotonic()>deadline:
             armed.clear()
         if not armed.is_set() and status.get().startswith("Listening"):
@@ -303,6 +391,11 @@ def poll():
                     pet.react("alarm")
                     root.bell()
                     log("Reminder  /  "+task,True)
+                    if voice_only:
+                        root.after(4500,lambda:pet.react("idle"))
+                        agenda.dismiss(key)
+                        alerts.discard(key)
+                        continue
                     messagebox.showinfo("Bablu • Reminder",task,parent=root)
                     pet.react("idle")
                     agenda.dismiss(key)
@@ -310,7 +403,7 @@ def poll():
     except Exception as e:
         pet.react("error",3)
         show()
-        log(e)
+        log("I could not do that. Please try again." if voice_only else e,voice_only)
 
 
 if __name__ == "__main__":
@@ -319,11 +412,30 @@ if __name__ == "__main__":
     home.mkdir(exist_ok=True)
     agenda = Agenda(home/"agenda.sqlite")
     root = tk.Tk()
+    voice_only = "--text" not in sys.argv
+    if voice_only:
+        root.withdraw()
     root.title("MR. BABLU")
     rect = wintypes.RECT()
     user.SystemParametersInfoW(48,0,ctypes.byref(rect),0)
     root.geometry(f"408x380+{max(0,rect.right-534)}+{max(0,rect.bottom-430)}")
     root.attributes("-topmost",True)
+    if voice_only:
+        status = tk.StringVar()
+        pet = Companion(root,rect,send)
+        last_check = deadline = 0
+        mic = threading.Event()
+        if "--smoke" in sys.argv:
+            root.after(1200,root.destroy)
+        else:
+            worker(voice.listen,send,mic,armed)
+        poll()
+        try:
+            root.mainloop()
+        finally:
+            mic.set()
+            pet.close()
+        sys.exit()
     bg = "#111629"
     root.configure(bg=bg,padx=16,pady=12)
     root.protocol("WM_DELETE_WINDOW",hide)
