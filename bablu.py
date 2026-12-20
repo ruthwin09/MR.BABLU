@@ -27,6 +27,7 @@ review_box = None
 target = None
 alerts = set()
 voice_only = False
+standby = False
 fallback = False
 panel = None
 typed = job_typed = False
@@ -87,6 +88,8 @@ def worker(fn, *args, result=None):
 
 def show():
     global target
+    if standby:
+        pet.reveal()
     if root.state() != "normal":
         target = user.GetForegroundWindow()
     if voice_only:
@@ -305,8 +308,12 @@ def command(text):
     if clean in ("sleep","go to sleep","take a nap"):
         pet.react("sleeping")
         hide()
-    elif clean in ("hide","cancel"):
+        if standby:
+            pet.conceal()
+    elif clean in ("hide","cancel","hide bablu"):
         hide()
+        if standby and clean!="cancel":
+            pet.conceal()
     elif clean in ("reminders","list reminders","show reminders"):
         pet.react("clock",3)
         log("\n".join(datetime.fromtimestamp(t).strftime("%a %I:%M %p")+"  "+s
@@ -316,6 +323,15 @@ def command(text):
         agenda.add(when, task)
         pet.react("clock",3)
         log(when.strftime("Reminder set for %a %d %b, %I:%M %p — ")+task, True)
+    elif clean.startswith(("search google for ","search youtube for ","search for ")):
+        query = clean.split(" for ",1)[1].strip()
+        if not query:
+            log("What should I search for?",True)
+            return
+        site = "youtube" if clean.startswith("search youtube") else "google"
+        actions.launch(site+" "+query)
+        pet.react("video" if site=="youtube" else "browse",2.5)
+        log("Opening search results for "+query,True)
     elif clean.startswith("open "):
         app = clean[5:].split()[0]
         actions.launch(clean[5:])
@@ -506,6 +522,7 @@ if __name__ == "__main__":
     agenda = Agenda(home/"agenda.sqlite")
     root = tk.Tk()
     voice_only = "--text" not in sys.argv
+    standby = voice_only and "--standby" in sys.argv
     if voice_only:
         root.withdraw()
     root.title("MR. BABLU")
@@ -516,13 +533,15 @@ if __name__ == "__main__":
     if voice_only:
         status = tk.StringVar()
         panel = Panel(root,rect,home/"settings.json",lambda text:send("typed",text),setting,status)
-        pet = Companion(root,rect,send)
+        pet = Companion(root,rect,send,standby=standby)
         last_check = deadline = 0
         mic = threading.Event()
         if "--smoke" in sys.argv:
             root.after(1200,root.destroy)
         else:
             setting("mic",panel.options["mic"])
+            if not panel.options["mic"]:
+                pet.reveal()
         poll()
         try:
             root.mainloop()
