@@ -17,14 +17,19 @@ APPS = {"notepad":"notepad.exe","calculator":"calc.exe","paint":"mspaint.exe"}
 
 def launch(name):
     name = name.lower().strip(" .!?")
-    if name in APPS:
-        subprocess.Popen([APPS[name]])
-    elif name in SITES:
-        webbrowser.open(SITES[name])
+    if name.startswith("google "):
+        url = SITES["google"]+"search?q="+quote_plus(name[7:])
     elif name.startswith("youtube "):
-        webbrowser.open(SITES["youtube"]+"results?search_query="+quote_plus(name[8:]))
+        url = SITES["youtube"]+"results?search_query="+quote_plus(name[8:])
+    elif name in APPS:
+        subprocess.Popen([APPS[name]])
+        return
+    elif name in SITES:
+        url = SITES[name]
     else:
         raise ValueError("Available: "+", ".join([*SITES,*APPS]))
+    if not webbrowser.open(url):
+        raise OSError("Default browser could not be opened.")
 
 
 def dictate(text, target):
