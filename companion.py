@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import re
 import subprocess
@@ -6,6 +7,9 @@ import threading
 import time
 import tkinter as tk
 from pathlib import Path
+
+
+REACTIONS = json.loads(Path(__file__).with_name("reactions.js").read_text().split("=",1)[1].strip().rstrip(";"))
 
 
 class Companion:
@@ -71,6 +75,8 @@ class Companion:
             self.react("idle")
         state = ("speaking" if speaking else "listening" if listening else
                  busy if busy else self.rest)
+        if self.rest in REACTIONS and not listening and (not busy or self.rest=="alarm"):
+            state = self.rest
         if state == self.state:
             return
         self.state = state
@@ -112,7 +118,9 @@ class Native:
             self.state = self.host.state
             self.start = now
             self.previous = self.pose
-        duration, frames = self.clips[self.state]
+        reaction = REACTIONS.get(self.state)
+        mode_name = reaction[0] if reaction else self.state
+        duration, frames = self.clips[mode_name]
         t = now-self.start
         blend = min(t/.36,1)
         blend = blend*blend*(3-2*blend)
@@ -120,8 +128,18 @@ class Native:
         self.pose = [a+(b-a)*blend for a,b in zip(self.previous,frame)]
         angle,y,jaw,bounce,ear = self.pose
         s = self.svg
+        if reaction:
+            _, color, path = reaction
+            wave = math.sin(t/.18)
+            rotation = wave*22 if self.state=="alarm" else 0
+            s = s.replace('translate(168 34)" opacity="0"',f'translate(168 {34+4*wave}) rotate({rotation})"')
+            s = s.replace("#242945",color)
+            fill = "white" if self.state=="video" else "none"
+            s = s.replace('id="glyph" d="M0 0" fill="none"',f'id="glyph" d="{path}" fill="{fill}"')
+        else:
+            s = s.split('<g id="badge"')[0]+"</svg>"
         for key,mode in dict(pc="working",dots="thinking",heart="happy",sound="listening").items():
-            if mode != self.state:
+            if mode != self.state and not (mode=='working' and mode_name=='working'):
                 s = re.sub(fr'<g id="{key}".*?</g>|<path id="{key}".*?/>',"",s,flags=re.S)
         if self.state=="sleeping" or now%4.8<.14:
             s = re.sub(r'<g class="eye">.*?</g></g>',"",s,flags=re.S)
