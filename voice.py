@@ -103,8 +103,34 @@ def speak(text):
                 for _, _, samples in pipeline(text, voice="af_heart"):
                     sd.play(samples.numpy(), 24000, blocking=True)
             else:
-                script = "Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak($env:BABLU_MESSAGE)"
-                subprocess.run(["powershell.exe","-NoProfile","-Command",script],
-                               env=dict(os.environ, BABLU_MESSAGE=text), creationflags=0x08000000, check=True)
+                import winsound
+                import wave
+                import io
+                script = r"""
+$ErrorActionPreference='Stop'
+$t=New-Object -ComObject SAPI.SpObjectToken
+$t.SetId('HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech\Voices\Tokens\TTS_MS_EN-US_ZIRA_11.0','',$false)
+$v=New-Object -ComObject SAPI.SpVoice
+$v.Voice=$t
+$m=New-Object -ComObject SAPI.SpMemoryStream
+$m.Format.Type=22
+$v.AudioOutputStream=$m
+[void]$v.Speak($env:BABLU_MESSAGE,16)
+$b=$m.GetData()
+[Console]::OpenStandardOutput().Write($b,0,$b.Length)
+"""
+                result = subprocess.run(["powershell.exe","-NoProfile","-Command",script],
+                       env=dict(os.environ, BABLU_MESSAGE=text), creationflags=0x08000000,
+                       capture_output=True, timeout=45)
+                if result.returncode or not result.stdout:
+                    script = "Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak($env:BABLU_MESSAGE)"
+                    subprocess.run(["powershell.exe","-NoProfile","-Command",script],
+                        env=dict(os.environ, BABLU_MESSAGE=text), creationflags=0x08000000, check=True)
+                    return
+                buf = io.BytesIO()
+                with wave.open(buf,"wb") as w:
+                    w.setparams((1,2,22050,0,"NONE","NONE"))
+                    w.writeframes(result.stdout)
+                winsound.PlaySound(buf.getvalue(), winsound.SND_MEMORY | winsound.SND_NODEFAULT)
         finally:
             speaking.clear()
