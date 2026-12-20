@@ -1,6 +1,22 @@
 # MR. BABLU
 
-A Windows desktop assistant prototype. Install Python 3.11 x64 with the Python launcher and [Ollama](https://ollama.com/download/windows). Start Ollama, then open PowerShell in this repository.
+Only the animated pug appears by default. Say **Hey Bablu**, wait for the listening pose, then say **open YouTube**. Say **quit Bablu** after waking to stop the app and microphone. Sleep leaves wake detection active. No speaker authentication is performed.
+
+### Built-in Windows voice mode
+
+With Python, Tk and PyMuPDF installed, launch with **pythonw bablu.py**. If Whisper fails to start, Bablu uses an offline Windows English command list. Try these exact phrases after waking.
+
+- Open YouTube, open Google, open Gmail, open GitHub, open Calculator, open Notepad or open Paint
+- What time is it, help, list reminders, go to sleep or quit Bablu
+- Remind me in ten seconds to drink water, remind me in five minutes to study, or remind me at three PM to study
+- Type hello, type hello world, or type thank you. Keep the destination focused and say confirm or cancel when prompted.
+- Read my screen requires a local vision model and spoken confirmation.
+
+### Full model setup
+
+Free-form requests require Whisper. AI tasks additionally need the corresponding Ollama model. In voice mode set BABLU_SOURCE to a specific source file for repair requests. Small changes are read aloud before confirmation and larger changes are declined. Reminders are spoken without a pop-up. Use --text only for the optional diagnostic panel and visual diff review.
+
+ Install Python 3.11 x64 with the Python launcher and [Ollama](https://ollama.com/download/windows). Start Ollama, then open PowerShell in this repository.
 
 ~~~powershell
 powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\setup.ps1 -AI
@@ -11,7 +27,7 @@ Setup requires internet and several GB of free storage. Without Ollama, omit -AI
 
 ## Try it
 
-Allow desktop microphone access in Windows settings. Wait for Ready. Click Hide, say **Hey Bablu**, pause for the panel, then speak. Ctrl+Alt+B also opens it. Closing the panel hides it. Quit ends reminders and listening. Start Bablu again after reboot. Only run one copy.
+Allow desktop microphone access in Windows settings. Wait for Ready. Say **Hey Bablu**, pause for the panel, then speak. Ctrl+Alt+B also opens it. In optional text mode, closing the panel hides it. Quit ends reminders and listening. Start Bablu again after reboot. Only run one copy.
 
 | Command | Result |
 | --- | --- |
@@ -22,7 +38,7 @@ Allow desktop microphone access in Windows settings. Wait for Ready. Click Hide,
 | Remind me at 3.00 to study | Chooses the next 3 AM or PM in local time. Check the displayed time. |
 | Remind me in 10 minutes to call home | Stores a one-time reminder under %LOCALAPPDATA%\MrBablu. Overdue alerts appear on resume or next launch. |
 | List reminders | Displays pending alerts |
-| Fix my code, it fails for empty input | Choose a UTF-8 source file up to 9 KB. Review the complete diff before applying. A timestamped .bak is saved beside it. Python syntax is checked. Run your own project tests. |
+| Fix my code, it fails for empty input | Use a UTF-8 source file up to 9 KB. Review the complete diff before applying. A timestamped .bak is saved beside it. Python syntax is checked. Run your own project tests. |
 | Explain my screen | Approve a primary display capture for the local vision model |
 | Math 17 times 36 | Uses Phi or Qwen |
 | Chat tell me a joke | Uses the first installed quick chat model |
@@ -44,7 +60,7 @@ Run **python -m unittest -v** and **python bablu.py --text --smoke** for offline
 
 ## Animated taskbar companion
 
-The seated 96 × 108 pug uses the SVG and Blender curves from [BABLU-model](https://github.com/ruthwin09/BABLU-model/tree/main/bubblu). Close the separate standalone pet before launching to avoid duplicates. No Blender installation is needed. Click the pet to open the panel, or right-click for Wake, Hide, Sleep and Quit. Say “go to sleep” for closed eyes. Sleep hides the panel but leaves wake detection enabled. Stop mic turns off the listener.
+The seated 96 × 108 pug uses the SVG and Blender curves from [BABLU-model](https://github.com/ruthwin09/BABLU-model/tree/main/bubblu). Close the separate standalone pet before launching to avoid duplicates. No Blender installation is needed. Click the pet to wake it, or right-click for Wake, Hide, Sleep and Quit. Say “go to sleep” for closed eyes. Sleep hides the panel but leaves wake detection enabled. Quit ends the listener.
 
 The pet listens on wake and thinks during AI requests. Each command pairs one of seven body poses with a floating symbol. Brief command indicators remain visible during spoken confirmations.
 
