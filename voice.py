@@ -18,20 +18,42 @@ def wake(text):
     return re.search(r"\b(?:hey|hi|hay|he)[ ,\-]+(?:bablu|babloo|bublu|babu|bubble|bab lu|bub lu|bab loo|bob lu|bob loo|bub loo)\b[ ,.!?]*", text, re.I)
 
 
+def load_qwen(size="0.6B", download=False):
+    from huggingface_hub import snapshot_download
+    import torch
+    from qwen_asr import Qwen3ASRModel
+    path = snapshot_download("Qwen/Qwen3-ASR-"+size, local_files_only=not download, max_workers=2)
+    return Qwen3ASRModel.from_pretrained(path, dtype=torch.float32, device_map="cpu",
+                                        max_inference_batch_size=1, max_new_tokens=256)
+
+
+def transcribe_qwen(model, audio):
+    result = model.transcribe(audio=(audio,16000), language=None,
+                              context="Bablu, Scout, Google Chrome, YouTube, GitHub, Gmail, Notepad")
+    return result[0].text.strip() if result else ""
+
+
 def listen(send, stop, armed):
     try:
         import numpy as np
         import sounddevice as sd
-        from faster_whisper import WhisperModel
-        small = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=4)
-        large = None
-        qwen = None
-        mode = os.getenv("BABLU_ASR", "small")
-        send("status", "Ready • Say Hey Bablu")
-        recent = deque(maxlen=4)
+        mode = os.getenv("BABLU_ASR", "0.6B")
+        qwen = small = large = None
+        if mode in ("0.6B","1.7B"):
+            try:
+                send("status", "Loading Qwen3-ASR-"+mode)
+                qwen = load_qwen(mode)
+            except Exception:
+                send("status","Qwen unavailable. Trying cached Whisper.")
+        if qwen is None:
+            from faster_whisper import WhisperModel
+            small = WhisperModel("small", device="cpu", compute_type="int8",
+                                 cpu_threads=4, local_files_only=True)
+        recent = deque(maxlen=5)
         frames = []
         quiet = 0
         with sd.InputStream(samplerate=16000, channels=1, dtype="float32", blocksize=1600) as mic:
+            send("status", ("Qwen3-ASR-"+mode if qwen is not None else "Whisper")+" ready")
             while not stop.is_set():
                 block = mic.read(1600)[0][:, 0].copy()
                 if speech_blocked():
@@ -48,26 +70,19 @@ def listen(send, stop, armed):
                     continue
                 frames.append(block)
                 quiet = 0 if loud else quiet+1
-                if quiet < (8 if armed.is_set() else 4) and len(frames) < 180:
+                if quiet < (9 if armed.is_set() else 7) and len(frames) < 180:
                     continue
                 audio = np.concatenate(frames)
                 frames.clear()
                 active = armed.is_set()
-                if active and os.getenv("BABLU_ASR") == "turbo":
-                    if large is None:
-                        large = WhisperModel("large-v3-turbo", device="cpu", compute_type="int8")
-                    model = large
+                if qwen is not None:
+                    text = transcribe_qwen(qwen, audio)
                 else:
                     model = small
-                if active and mode in ("0.6B","1.7B"):
-                    if qwen is None:
-                        import torch
-                        from qwen_asr import Qwen3ASRModel
-                        qwen = Qwen3ASRModel.from_pretrained("Qwen/Qwen3-ASR-"+mode,
-                                                           dtype=torch.float32, device_map="cpu",
-                                                           max_new_tokens=256)
-                    text = qwen.transcribe(audio=(audio,16000))[0].text.strip()
-                else:
+                    if active and mode == "turbo":
+                        if large is None:
+                            large = WhisperModel("large-v3-turbo", device="cpu", compute_type="int8")
+                        model = large
                     segments, _ = model.transcribe(audio, beam_size=1, language=None if active else "en",
                                                condition_on_previous_text=False, vad_filter=True)
                     text = "".join(s.text for s in segments).strip()

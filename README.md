@@ -119,3 +119,9 @@ These optional integrations require separate OpenAI-compatible vision servers wi
 Use a compatible 4-bit ShowUI deployment and a UI-TARS Q4_K_M GGUF deployment with a matching vision projector if available. Exact checkpoint availability, format compatibility and memory requirements have not been verified. Both servers must expose GET /v1/models and POST /v1/chat/completions. Run python visual.py or ask for “vision status” to check aliases. This checks connectivity only.
 
 Type a command in the panel, optionally prefixed by “showui” or “tars”. Focus the intended window within three seconds. Each request sends a primary-screen image, resized to fit 1280 × 720, to the selected local server. Close sensitive content first. Server logging depends on your setup. Check the marked preview before approving. Escape cancels. A drag follows a straight line between endpoints. Scout hovers near the start. Only one action runs per approval. Some apps and display scaling configurations may prevent targeting. Free-form spoken commands require Whisper.
+
+### Qwen3-ASR-0.6B speech setup
+
+Close BABLU and run Install-Qwen-Speech.cmd with internet access. It prepares the project environment, downloads the official Qwen/Qwen3-ASR-0.6B checkpoint, runs a silent audio inference check and verifies the default microphone format. Start-Bablu.cmd then uses the prepared environment. If you use sign-in startup, rerun startup.ps1 from this folder after installation so the shortcut uses this environment.
+
+The default engine is Qwen3-ASR-0.6B for both wake phrases and commands. Normal launches use cached weights only. Without Qwen, BABLU tries cached Whisper small and then Windows speech with its limited vocabulary. Check the panel on launch for the active engine. BABLU_ASR=small explicitly selects Whisper. The Qwen engine runs locally on CPU with automatic language detection. Commands are still interpreted in English. Wait for spoken replies to finish before continuing.

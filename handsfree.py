@@ -19,6 +19,14 @@ def normalize_command(text):
     text = re.sub(r"^(?:(?:hey )?bablu[, ]+|please\s+|(?:can|could|would) you\s+)+", "", text)
     text = re.sub(r"\s+(?:please|for me)$", "", text)
     text = re.sub(r"^(?:launch|start|open up|run)\s+", "open ", text)
+    if not text.startswith("type "):
+        text = re.sub(r"\s+", " ", text)
+        text = re.sub(r"\b(you tube|git hub|g mail|note pad)\b", lambda m:m[0].replace(" ",""), text, count=1) if text.startswith(("open ","search ")) else text
+        text = re.sub(r"^search (?:on )?(youtube|google|chrome) (?!for )(.+)$",r"search \1 for \2",text)
+        text = re.sub(r"^search (?:for )?(.+) on (youtube|google|chrome)$",r"search \2 for \1",text)
+        text = re.sub(r"^open (?:the )?(?:google )?chrome browser$", "open chrome", text)
+        if text in ("tell me the time","what's the time","what is the time"):
+            text = "what time is it"
     text = re.sub(r"^open (?:the )?(google chrome|chrome|browser) and search(?: for)? (.+)$",
                   r"search chrome for \2", text)
     text = re.sub(r"^open the (chrome browser|google chrome browser|chrome|google chrome|browser)$", r"open \1", text)
