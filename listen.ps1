@@ -7,6 +7,7 @@ function Wait-Result($operation,$type) {
 }
 $r=[Windows.Media.SpeechRecognition.SpeechRecognizer,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime]::new()
 $commands=[string[]]@('hey bablu','hey babloo','hey bub lu','hey bab loo','open youtube','open google','open github','open gmail','open calculator','open notepad','open paint','go to sleep','cancel','confirm','quit bablu','what time is it','list reminders','help','type hello','type hello world','type thank you','read my screen','remind me in ten seconds to drink water','remind me in five minutes to study','remind me at three PM to study')
+$commands += @('what is your name','what''s your name','who are you','tell me your name','hello','hi','how are you','what can you do','are you working','what is the capital of India','what is artificial intelligence','are you listening','which model are you using')
 $commands += [string[]]@($commands[4..($commands.Length-1)] | ForEach-Object { "hey bablu $_" })
 $commands += @('hey bob loo','hey bub loo','hey bab lu','hey bob lu','hey bubble')
 $c=[Windows.Media.SpeechRecognition.SpeechRecognitionListConstraint,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime]::new([string[]]$commands)
