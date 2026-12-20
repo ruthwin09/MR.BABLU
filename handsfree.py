@@ -1,0 +1,86 @@
+import ctypes
+import os
+from pathlib import Path
+import re
+import subprocess
+import threading
+import time
+import voice
+
+
+def normalize(text):
+    return (text.lower().strip(" .!?").replace("hey bub lu","hey bablu")
+            .replace("hey bab loo","hey bablu").replace("in ten seconds","in 10 seconds")
+            .replace("in five minutes","in 5 minutes").replace("at three pm","at 3 pm"))
+
+
+def receive(text, armed, send):
+    text = normalize(text)
+    match = voice.wake(text)
+    if match:
+        send("wake","")
+        text = text[match.end():].strip()
+    if text and (match or armed.is_set()):
+        armed.clear()
+        send("command",text)
+
+
+def listen(send, stop, armed):
+    try:
+        script = Path(__file__).with_name("listen.ps1").read_text()
+        with subprocess.Popen(["powershell.exe","-NoProfile","-NonInteractive","-Command",script],
+                              stdout=subprocess.PIPE,text=True,creationflags=0x08000000) as proc:
+            def cleanup():
+                while proc.poll() is None:
+                    if stop.wait(.25):
+                        proc.terminate()
+                        return
+            threading.Thread(target=cleanup,daemon=True).start()
+            for line in proc.stdout:
+                if stop.is_set():
+                    return
+                if line.strip()=="ready":
+                    send("status","Windows speech ready")
+                elif not voice.speaking.is_set():
+                    receive(line,armed,send)
+            if not stop.is_set():
+                send("offline","Windows speech stopped.")
+    except Exception as exc:
+        send("offline",str(exc))
+
+
+class Approval:
+    def __init__(self):
+        self.action = None
+        self.deadline = 0
+
+    def request(self, action):
+        self.action = action
+        self.deadline = time.monotonic()+30
+
+    def resolve(self,text):
+        action,self.action = self.action,None
+        if action and time.monotonic()<self.deadline and normalize(text)=="confirm":
+            action()
+            return True
+        return False
+
+
+def type_text(text,target):
+    user = ctypes.windll.user32
+    user.GetForegroundWindow.restype = ctypes.c_void_p
+    if not target or target!=user.GetForegroundWindow():
+        raise ValueError("The destination changed.")
+    if not text.isprintable() or len(text)>240:
+        raise ValueError("Use a short single line.")
+    class Key(ctypes.Structure):
+        _fields_ = [("vk",ctypes.c_ushort),("scan",ctypes.c_ushort),("flags",ctypes.c_uint),
+                    ("time",ctypes.c_uint),("extra",ctypes.c_size_t)]
+    class Input(ctypes.Structure):
+        _fields_ = [("kind",ctypes.c_uint),("key",Key),("padding",ctypes.c_byte*8)]
+    raw = text.encode("utf-16-le")
+    for i in range(0,len(raw),2):
+        unit = int.from_bytes(raw[i:i+2],"little")
+        keys = (Input*2)(Input(1,Key(0,unit,4)),Input(1,Key(0,unit,6)))
+        if user.GetForegroundWindow()!=target or user.SendInput(2,keys,ctypes.sizeof(Input))!=2:
+            raise ValueError("Typing interrupted.")
