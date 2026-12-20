@@ -8,6 +8,7 @@ function Wait-Result($operation,$type) {
 $r=[Windows.Media.SpeechRecognition.SpeechRecognizer,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime]::new()
 $commands=[string[]]@('hey bablu','hey babloo','hey bub lu','hey bab loo','open youtube','open google','open github','open gmail','open calculator','open notepad','open paint','go to sleep','cancel','confirm','quit bablu','what time is it','list reminders','help','type hello','type hello world','type thank you','read my screen','remind me in ten seconds to drink water','remind me in five minutes to study','remind me at three PM to study')
 $commands += [string[]]@($commands[4..($commands.Length-1)] | ForEach-Object { "hey bablu $_" })
+$commands += @('hey bob loo','hey bub loo','hey bab lu','hey bob lu','hey bubble')
 $c=[Windows.Media.SpeechRecognition.SpeechRecognitionListConstraint,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime]::new([string[]]$commands)
 $interface=[Windows.Media.SpeechRecognition.ISpeechRecognitionConstraint,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime]
 $list=[System.Collections.Generic.ICollection[object]].GetGenericTypeDefinition().MakeGenericType($interface)
@@ -18,7 +19,15 @@ if ($result.Status -ne 'Success') { throw 'Speech grammar unavailable' }
 try {
 while ($true) {
 $answer=Wait-Result $r.RecognizeAsync() ([Windows.Media.SpeechRecognition.SpeechRecognitionResult,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime])
-if ($answer.Status -eq 'Success' -and $answer.Text -and $answer.Confidence.ToString() -in @('High','Medium')) {
+if ($answer.Status -eq 'Success' -and $answer.Text -match '^hey (bablu|babloo|bub lu|bab loo|bob loo|bub loo|bab lu|bob lu|bubble) 'Success' -and $answer.Text -and $answer.Confidence.ToString() -in @('High','Medium')) {
+    [Console]::WriteLine($answer.Text)
+} elseif ($answer.Status.ToString() -notin @('Success','TimeoutExceeded','UserCanceled')) {
+    throw "Speech recognition stopped: $($answer.Status)"
+}
+}
+} finally { $r.Dispose() } -and $answer.Confidence.ToString() -ne 'Rejected') {
+    [Console]::WriteLine('hey bablu')
+} elseif ($answer.Status -eq 'Success' -and $answer.Text -and $answer.Confidence.ToString() -in @('High','Medium')) {
     [Console]::WriteLine($answer.Text)
 } elseif ($answer.Status.ToString() -notin @('Success','TimeoutExceeded','UserCanceled')) {
     throw "Speech recognition stopped: $($answer.Status)"
