@@ -114,3 +114,13 @@ class Commands(unittest.TestCase):
             with self.assertRaises(ValueError):
                 app.actions.launch(name)
         self.assertEqual(shell.call_count,6)
+
+    @patch("actions.launch")
+    def test_browser_replies(self,launch):
+        app.command("Open Microsoft Edge")
+        launch.assert_not_called()
+        app.command("Open YouTube in Chrome")
+        launch.assert_called_once_with("youtube")
+        app.log.assert_called_with("Opening YouTube in Chrome.",True)
+        app.command("What day is it")
+        app.pet.react.assert_called_with("clock",2)

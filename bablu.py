@@ -241,7 +241,7 @@ def launch_task(name, reaction, message):
             log(reason,True)
         else:
             log("Chrome could not start. Check that Chrome opens normally from the Windows Start menu."
-                if name in actions.CHROME_NAMES else "Windows could not open that app or site.",True)
+                if name in actions.CHROME_NAMES or name.split()[0] in actions.SITES else "Windows could not open that app or site.",True)
     point = scout.taskbar_target() if scout else None
     run_scout(point,perform,finished,failed)
 
@@ -377,6 +377,18 @@ def command(text):
         log("Finding your focused text box. Wait or say cancel.",True)
         return
     if not approval.action and not review_box and not paste_timer:
+        if question in ("what day is it","what is the date","what is today's date"):
+            pet.react("clock",2)
+            log(datetime.now().strftime("Today is %A, %B %d, %Y."),True)
+            return
+        if question in ("are you listening","are you working"):
+            pet.react("happy",2)
+            log("Bablu here. I'm listening." if armed.is_set() else "Bablu here. Say Hey Bablu to start listening." if mic and not mic.is_set() else "Bablu here. The microphone is off.",True)
+            return
+        if question in ("open edge","open microsoft edge","open msedge"):
+            pet.react("cancelled",2)
+            log("I only use Google Chrome. Say open Chrome to launch it.",True)
+            return
         if voice_only and clean=="vision status":
             import visual
             worker(visual.status,result="vision_status")
@@ -433,7 +445,8 @@ def command(text):
             root.destroy()
             return
         if clean == "what time is it":
-            log(datetime.now().strftime("%I:%M %p"),True)
+            pet.react("clock",2)
+            log("It is "+datetime.now().strftime("%I:%M %p")+".",True)
             return
         if clean == "help":
             log("Try open YouTube, open calculator, type hello, list reminders, or remind me in ten seconds to drink water.",True)
@@ -500,9 +513,12 @@ def command(text):
         launch_task(site+" "+query,"video" if site=="youtube" else "browse",
                     "Opening search results for "+query)
     elif clean.startswith("open "):
-        app = clean[5:].split()[0]
-        launch_task(clean[5:],{"youtube":"video","gmail":"mail","github":"coding","calculator":"math",
-                               "notepad":"typing"}.get(app,"browse"),"Opening "+clean[5:])
+        destination = clean[5:].removesuffix(" in chrome")
+        app = "chrome" if destination in actions.CHROME_NAMES else destination.split()[0]
+        label = {"chrome":"Google Chrome","youtube":"YouTube","github":"GitHub","gmail":"Gmail"}.get(app,app.title())
+        message = "Opening "+label+(" in Chrome." if app in actions.SITES else ".")
+        launch_task(destination,{"youtube":"video","gmail":"mail","github":"coding","calculator":"math",
+                               "notepad":"typing"}.get(app,"browse"),message)
     elif clean.startswith("type "):
         value = text[5:]
         review("Paste in 3 seconds", "After approval, click the destination field within 3 seconds. "
