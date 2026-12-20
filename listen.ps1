@@ -19,13 +19,7 @@ if ($result.Status -ne 'Success') { throw 'Speech grammar unavailable' }
 try {
 while ($true) {
 $answer=Wait-Result $r.RecognizeAsync() ([Windows.Media.SpeechRecognition.SpeechRecognitionResult,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime])
-if ($answer.Status -eq 'Success' -and $answer.Text -match '^hey (bablu|babloo|bub lu|bab loo|bob loo|bub loo|bab lu|bob lu|bubble) 'Success' -and $answer.Text -and $answer.Confidence.ToString() -in @('High','Medium')) {
-    [Console]::WriteLine($answer.Text)
-} elseif ($answer.Status.ToString() -notin @('Success','TimeoutExceeded','UserCanceled')) {
-    throw "Speech recognition stopped: $($answer.Status)"
-}
-}
-} finally { $r.Dispose() } -and $answer.Confidence.ToString() -ne 'Rejected') {
+if ($answer.Status -eq 'Success' -and $answer.Text -match '^hey (bablu|babloo|bub lu|bab loo|bob loo|bub loo|bab lu|bob lu|bubble)$' -and $answer.Confidence.ToString() -ne 'Rejected') {
     [Console]::WriteLine('hey bablu')
 } elseif ($answer.Status -eq 'Success' -and $answer.Text -and $answer.Confidence.ToString() -in @('High','Medium')) {
     [Console]::WriteLine($answer.Text)
