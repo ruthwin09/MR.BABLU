@@ -1,0 +1,137 @@
+import json
+import os
+import re
+import subprocess
+import threading
+import time
+import tkinter as tk
+from pathlib import Path
+
+
+class Companion:
+    def __init__(self, root, rect, send):
+        self.root, self.rect, self.send = root, rect, send
+        self.state = "idle"
+        self.until = 0
+        self.rest = "idle"
+        self.process = None
+        self.native = None
+        self.ready = False
+        for base in (Path("."), Path(r"D:\BABLU-model\bubblu")):
+            exe = base.resolve()/"node_modules/electron/dist/electron.exe"
+            if exe.exists() and not os.getenv("BABLU_NATIVE"):
+                try:
+                    self.process = subprocess.Popen([str(exe),str(Path("pet.cjs").resolve())],
+                        stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,creationflags=0x08000000)
+                    threading.Thread(target=self.read,daemon=True).start()
+                    root.after(5000,self.check)
+                    return
+                except OSError:
+                    continue
+        self.fallback()
+
+    def read(self):
+        for line in self.process.stdout:
+            key = line.strip()
+            if key.startswith("pose:"):
+                self.ready = True
+            if key in ("wake","quit","sleep","hide"):
+                self.send("pet",key)
+        self.send("pet","fallback")
+
+    def check(self):
+        if not self.ready:
+            self.close()
+            self.fallback()
+
+    def close(self):
+        if self.process and self.process.poll() is None:
+            try:
+                self.process.stdin.write("quit\n")
+                self.process.stdin.flush()
+            except OSError:
+                pass
+
+    def fallback(self):
+        if self.native:
+            return
+        try:
+            import pymupdf
+        except ImportError:
+            self.send("error","Pet unavailable. Install pymupdf or Electron.")
+            return
+        self.native = Native(self.root,self.rect,self.send,self)
+
+    def react(self, name, seconds=0):
+        self.rest = name
+        self.until = time.monotonic()+seconds if seconds else 0
+
+    def tick(self, listening, speaking, busy):
+        if self.until and time.monotonic() >= self.until:
+            self.react("idle")
+        state = ("speaking" if speaking else "listening" if listening else
+                 busy if busy else self.rest)
+        if state == self.state:
+            return
+        self.state = state
+        if not self.native and self.process:
+            try:
+                self.process.stdin.write(state+"\n")
+                self.process.stdin.flush()
+            except OSError:
+                self.fallback()
+
+
+class Native:
+    def __init__(self,root,rect,send,host):
+        self.host = host
+        self.win = tk.Toplevel(root)
+        self.win.overrideredirect(True)
+        self.win.attributes("-topmost",True,"-transparentcolor","#010203")
+        self.win.geometry(f"96x108+{rect.right-102}+{rect.bottom-108}")
+        self.label = tk.Label(self.win,bg="#010203",bd=0,cursor="hand2")
+        self.label.pack(fill="both",expand=True)
+        self.label.bind("<Button-1>",lambda e:send("pet","wake"))
+        menu = tk.Menu(self.win,tearoff=False)
+        for name in ("Wake","Hide","Sleep","Quit"):
+            menu.add_command(label=name,command=lambda n=name:send("pet",n.lower()))
+        self.label.bind("<Button-3>",lambda e:menu.tk_popup(e.x_root,e.y_root))
+        source = Path("pet.html").read_text(encoding="utf8")
+        self.svg = source[source.index("<svg"):source.index("</svg>")+6]
+        for key,color in dict(fur="#f8dbac",dark="#614a40",coffee="#884f30",shirt="#99d6da").items():
+            self.svg = self.svg.replace("url(#"+key+")",color)
+        self.clips = json.loads(Path("motion.js").read_text().split("=",1)[1].strip().rstrip(";"))
+        self.pose = [5,0,1,0,0]
+        self.state = ""
+        self.draw()
+
+    def draw(self):
+        import pymupdf
+        now = time.monotonic()
+        if self.state != self.host.state:
+            self.state = self.host.state
+            self.start = now
+            self.previous = self.pose
+        duration, frames = self.clips[self.state]
+        t = now-self.start
+        blend = min(t/.36,1)
+        blend = blend*blend*(3-2*blend)
+        frame = frames[int(t/duration*60)%60]
+        self.pose = [a+(b-a)*blend for a,b in zip(self.previous,frame)]
+        angle,y,jaw,bounce,ear = self.pose
+        s = self.svg
+        for key,mode in dict(pc="working",dots="thinking",heart="happy",sound="listening").items():
+            if mode != self.state:
+                s = re.sub(fr'<g id="{key}".*?</g>|<path id="{key}".*?/>',"",s,flags=re.S)
+        if self.state=="sleeping" or now%4.8<.14:
+            s = re.sub(r'<g class="eye">.*?</g></g>',"",s,flags=re.S)
+        for key,transform in dict(head=f"translate(0 {y}) rotate({angle} 100 140)",
+                                  pet=f"translate(0 {bounce})",
+                                  side=f"rotate({ear} 50 55)",
+                                  jaw=f"translate(0 122) scale(1 {jaw}) translate(0 -122)").items():
+            s = s.replace(f'id="{key}"',f'id="{key}" transform="{transform}"')
+        with pymupdf.open(stream=s.encode(),filetype="svg") as doc:
+            pix = doc[0].get_pixmap(matrix=pymupdf.Matrix(.415,.415),alpha=True)
+            self.photo = tk.PhotoImage(data=pix.tobytes("png"))
+        self.label.configure(image=self.photo)
+        self.win.after(65 if self.state in ("idle","sleeping") else 40,self.draw)
