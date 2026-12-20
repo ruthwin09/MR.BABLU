@@ -1,6 +1,7 @@
 """A small, non-blocking text reply above the desktop companion."""
 import tkinter as tk
 from tkinter import font
+from overlay import nonactivating
 
 
 class ReplyBubble:
@@ -27,6 +28,7 @@ class ReplyBubble:
         self.label.pack(fill="both", expand=True)
         self.label.bind("<Button-1>", self._open)
         self.label.bind("<Button-3>", lambda _: self.hide())
+        nonactivating(self.win)
 
     def preview(self, text):
         """Fit text to the bubble without silently losing the full history."""
@@ -75,7 +77,7 @@ class ReplyBubble:
         top = max(getattr(self.rect, "top", 0), self.rect.bottom - 108 - 12 - height)
         self.win.geometry(f"{self.WIDTH}x{height}+{left}+{top}")
         self.win.deiconify()
-        self.win.lift()
+        nonactivating(self.win)
         if self.timer is not None:
             self.root.after_cancel(self.timer)
         seconds = max(8, min(35, 4 + len(text.split()) / 3))

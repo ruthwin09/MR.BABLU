@@ -1,0 +1,77 @@
+import threading
+import time
+import tkinter as tk
+import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+from scout import Scout, flight_point, flight_duration, WIDTH, HEIGHT
+
+
+class FlightTests(unittest.TestCase):
+    def setUp(self):
+        self.rect = SimpleNamespace(left=0,top=0,right=1000,bottom=700)
+
+    def test_motion_has_exact_endpoints_and_arc(self):
+        a,b=(900,620),(400,300)
+        self.assertEqual(flight_point(a,b,0),a)
+        self.assertEqual(flight_point(a,b,1),b)
+        mid=flight_point(a,b,.5)
+        self.assertAlmostEqual(mid[0],650)
+        self.assertLess(mid[1],(a[1]+b[1])/2)
+        self.assertLessEqual(flight_duration(a,b),1.6)
+
+    def test_mission_executes_only_at_target_then_returns(self):
+        root=Mock()
+        scout=Scout(root,self.rect,enabled=False)
+        performed=threading.Event()
+        done,failed=Mock(),Mock()
+        def work(_):
+            performed.set()
+            return "typed"
+        destination=scout.near((320,400))
+        self.assertTrue(scout.start(destination,work,done,failed))
+        self.assertFalse(scout.start(destination,work,done,failed))
+        self.assertFalse(performed.is_set())
+        scout._advance(scout.started+scout.duration+.001)
+        self.assertTrue(performed.wait(1))
+        self.assertEqual(scout.position,destination)
+        self.assertEqual(scout.state,"working")
+        end=time.monotonic()+1
+        while scout.state == "working" and time.monotonic()<end:
+            scout._advance(scout.started+.5)
+            time.sleep(.01)
+        self.assertEqual(scout.state,"returning")
+        done.assert_not_called()
+        scout._advance(scout.started+scout.duration+.001)
+        self.assertEqual(scout.state,"idle")
+        self.assertEqual(scout.position,scout.dock())
+        done.assert_called_once_with("typed")
+        failed.assert_not_called()
+
+    def test_cancel_during_outbound_never_executes(self):
+        scout=Scout(Mock(),self.rect,enabled=False)
+        work,done,failed=Mock(),Mock(),Mock()
+        scout.start((100,100),work,done,failed)
+        self.assertTrue(scout.cancel())
+        scout._advance(scout.started+scout.duration+.001)
+        work.assert_not_called()
+        done.assert_not_called()
+        self.assertIn("cancelled",failed.call_args.args[0])
+
+    def test_actual_blender_frames_render_in_overlay(self):
+        root=tk.Tk()
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        scout=Scout(root,self.rect)
+        self.addCleanup(scout.close)
+        scout._render(time.monotonic())
+        root.update()
+        self.assertTrue(scout.win.winfo_viewable())
+        self.assertEqual(len(scout.frames),8)
+        self.assertEqual(scout.frames[0].width(),WIDTH)
+        self.assertEqual(scout.frames[0].height(),HEIGHT)
+        self.assertFalse(root.winfo_viewable())
+        scout.conceal()
+        root.update()
+        self.assertFalse(scout.win.winfo_viewable())
