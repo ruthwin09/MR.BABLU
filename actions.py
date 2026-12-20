@@ -36,8 +36,9 @@ def dictate(text, target):
     if not target or user.GetForegroundWindow() != target:
         raise ValueError("The active window changed. Paste cancelled.")
     pyperclip.copy(text)
-    if user.GetForegroundWindow() == target:
-        pyautogui.hotkey("ctrl","v")
+    if user.GetForegroundWindow() != target:
+        raise ValueError("Focus changed before paste.")
+    pyautogui.hotkey("ctrl","v")
 
 
 def repair(path, problem):
