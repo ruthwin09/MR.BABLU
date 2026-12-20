@@ -1,0 +1,27 @@
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+function Wait-Result($operation,$type) {
+    $method=[System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.IsGenericMethod -and $_.GetParameters().Count -eq 1 -and $_.GetGenericArguments().Count -eq 1 } | Select-Object -First 1
+    $task=$method.MakeGenericMethod($type).Invoke($null,@($operation))
+    $task.GetAwaiter().GetResult()
+}
+$r=[Windows.Media.SpeechRecognition.SpeechRecognizer,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime]::new()
+$commands=[string[]]@('hey bablu','hey babloo','hey bub lu','hey bab loo','open youtube','open google','open github','open gmail','open calculator','open notepad','open paint','go to sleep','cancel','confirm','quit bablu','what time is it','list reminders','help','type hello','type hello world','type thank you','read my screen','remind me in ten seconds to drink water','remind me in five minutes to study','remind me at three PM to study')
+$commands += [string[]]@($commands[4..($commands.Length-1)] | ForEach-Object { "hey bablu $_" })
+$c=[Windows.Media.SpeechRecognition.SpeechRecognitionListConstraint,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime]::new($commands)
+$interface=[Windows.Media.SpeechRecognition.ISpeechRecognitionConstraint,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime]
+$list=[System.Collections.Generic.ICollection[object]].GetGenericTypeDefinition().MakeGenericType($interface)
+$list.GetMethod("Add").Invoke($r.Constraints,@($c))
+$result=Wait-Result $r.CompileConstraintsAsync() ([Windows.Media.SpeechRecognition.SpeechRecognitionCompilationResult,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime])
+if ($result.Status -ne 'Success') { throw 'Speech grammar unavailable' }
+[Console]::WriteLine('ready')
+try {
+while ($true) {
+$answer=Wait-Result $r.RecognizeAsync() ([Windows.Media.SpeechRecognition.SpeechRecognitionResult,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime])
+if ($answer.Status -eq 'Success' -and $answer.Text -and $answer.Confidence.ToString() -in @('High','Medium')) {
+    [Console]::WriteLine($answer.Text)
+} elseif ($answer.Status.ToString() -notin @('Success','TimeoutExceeded','UserCanceled')) {
+    throw "Speech recognition stopped: $($answer.Status)"
+}
+}
+} finally { $r.Dispose() }
