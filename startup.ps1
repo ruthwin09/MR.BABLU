@@ -1,7 +1,12 @@
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $python = Join-Path $PSScriptRoot '.venv\Scripts\pythonw.exe'
-if (!(Test-Path -LiteralPath $python)) {
+$ready = Test-Path -LiteralPath $python
+if ($ready) {
+    & .\.venv\Scripts\python.exe -c "import importlib.util as u; exit(0 if u.find_spec('pymupdf') else 1)"
+    $ready = $LASTEXITCODE -eq 0
+}
+if (!$ready) {
     $python = (Get-Command pythonw.exe -ErrorAction Stop).Source
 }
 $console = Join-Path (Split-Path $python) 'python.exe'
