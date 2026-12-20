@@ -1,6 +1,5 @@
 import os
 import re
-import queue
 import threading
 from collections import deque
 
@@ -20,6 +19,8 @@ def listen(send, stop, armed):
         from faster_whisper import WhisperModel
         small = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=4)
         large = None
+        qwen = None
+        mode = os.getenv("BABLU_ASR", "small")
         send("status", "Ready • Say Hey Bablu")
         recent = deque(maxlen=4)
         frames = []
@@ -52,9 +53,18 @@ def listen(send, stop, armed):
                     model = large
                 else:
                     model = small
-                segments, _ = model.transcribe(audio, beam_size=1, language=None if active else "en",
+                if active and mode in ("0.6B","1.7B"):
+                    if qwen is None:
+                        import torch
+                        from qwen_asr import Qwen3ASRModel
+                        qwen = Qwen3ASRModel.from_pretrained("Qwen/Qwen3-ASR-"+mode,
+                                                           dtype=torch.float32, device_map="cpu",
+                                                           max_new_tokens=256)
+                    text = qwen.transcribe(audio=(audio,16000))[0].text.strip()
+                else:
+                    segments, _ = model.transcribe(audio, beam_size=1, language=None if active else "en",
                                                condition_on_previous_text=False, vad_filter=True)
-                text = "".join(s.text for s in segments).strip()
+                    text = "".join(s.text for s in segments).strip()
                 if stop.is_set() or not text:
                     continue
                 hit = wake(text)
