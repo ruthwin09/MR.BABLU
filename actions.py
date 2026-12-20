@@ -15,8 +15,29 @@ SITES = {"youtube":"https://www.youtube.com/", "github":"https://github.com/",
 APPS = {"notepad":"notepad.exe","calculator":"calc.exe","paint":"mspaint.exe"}
 
 
+def chrome_path():
+    for base in ("ProgramFiles","ProgramFiles(x86)","LOCALAPPDATA"):
+        if os.environ.get(base):
+            exe = Path(os.environ[base])/"Google/Chrome/Application/chrome.exe"
+            if exe.is_file():
+                return exe
+    return None
+
+
 def launch(name):
     name = name.lower().strip(" .!?")
+    if name in ("chrome","google chrome","browser"):
+        exe = chrome_path()
+        if not exe:
+            raise FileNotFoundError("Google Chrome is not installed in a standard location.")
+        proc = subprocess.Popen([str(exe),"--new-window","chrome://newtab/"])
+        try:
+            code = proc.wait(timeout=.6)
+        except subprocess.TimeoutExpired:
+            return
+        if code:
+            raise OSError("Chrome could not open a window.")
+        return
     if name.startswith("google "):
         url = SITES["google"]+"search?q="+quote_plus(name[7:])
     elif name.startswith("youtube "):
@@ -27,7 +48,7 @@ def launch(name):
     elif name in SITES:
         url = SITES[name]
     else:
-        raise ValueError("Available: "+", ".join([*SITES,*APPS]))
+        raise ValueError("Available: "+", ".join(["chrome",*SITES,*APPS]))
     if not webbrowser.open(url):
         raise OSError("Default browser could not be opened.")
 
