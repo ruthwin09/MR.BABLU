@@ -1,0 +1,113 @@
+import json
+import tkinter as tk
+from tkinter.scrolledtext import ScrolledText
+
+BG, CARD, TEXT, MUTED, MINT = "#111827","#202d42","#f2f6ff","#afc1d9","#78e6cb"
+DEFAULTS = dict(mic=True, speak=True, beep=True, dismiss=True, delay=18)
+
+
+class Panel:
+    def __init__(self, root, rect, path, submit, change, status):
+        self.root, self.path, self.change = root, path, change
+        self.options = DEFAULTS.copy()
+        try:
+            data = json.loads(path.read_text())
+            for k,v in DEFAULTS.items():
+                if isinstance(data,dict) and type(data.get(k)) is type(v):
+                    self.options[k] = data[k]
+        except (OSError,ValueError):
+            pass
+        self.options["delay"] = max(5,min(45,self.options["delay"]))
+        root.withdraw()
+        root.overrideredirect(True)
+        root.configure(bg="#3c5069",padx=1,pady=1)
+        root.attributes("-topmost",True)
+        root.geometry(f"400x356+{max(0,rect.right-514)}+{max(0,rect.bottom-368)}")
+        body = tk.Frame(root,bg=BG,padx=16,pady=12)
+        body.pack(fill="both",expand=True)
+        top = tk.Frame(body,bg=BG)
+        top.pack(fill="x")
+        tk.Label(top,text="Bablu",font=("Segoe UI",16,"bold"),fg=MINT,bg=BG).pack(side="left")
+        def button(parent, text, fn, accent=False):
+            return tk.Button(parent,text=text,command=fn,font=("Segoe UI",10,"bold"),
+                relief="flat",bd=0,padx=10,pady=5,cursor="hand2",bg=MINT if accent else CARD,
+                fg=BG if accent else TEXT,activebackground="#98dacc",activeforeground=BG)
+        button(top,"×",root.withdraw).pack(side="right")
+        self.switch = button(top,"Settings",self.toggle)
+        self.switch.pack(side="right",padx=6)
+        tk.Label(body,textvariable=status,bg=BG,fg=MUTED,font=("Segoe UI",10),anchor="w").pack(fill="x",pady=(3,9))
+        self.chat = tk.Frame(body,bg=BG)
+        self.chat.pack(fill="both",expand=True)
+        line = tk.Frame(self.chat,bg=CARD)
+        line.pack(side="bottom",fill="x",pady=(10,0))
+        self.entry = tk.Entry(line,bg=CARD,fg=TEXT,insertbackground=MINT,relief="flat",font=("Segoe UI",11))
+        def send():
+            text = self.entry.get().strip()
+            if text:
+                self.entry.delete(0,"end")
+                submit(text)
+        button(line,"Send",send,True).pack(side="right")
+        self.entry.pack(side="left",fill="x",expand=True,padx=9,ipady=7)
+        self.entry.bind("<Return>",lambda e:send())
+        self.history = ScrolledText(self.chat,bg=CARD,fg=TEXT,relief="flat",wrap="word",padx=10,pady=9,
+                                    font=("Segoe UI",10),state="disabled",height=4,width=20)
+        self.history.pack(fill="both",expand=True)
+        self.history.tag_configure("user",foreground=MINT)
+        self.log("What can I help with?\n\nTry “Open YouTube” or “List reminders”.")
+        self.settings = tk.Frame(body,bg=BG)
+        self.vars = {}
+        for key,label in (("mic","Listen for Hey Bablu"),("speak","Speak replies"),("beep","Beep when I wake Bablu"),
+                          ("dismiss","Hide panel when I click away")):
+            var = self.vars[key] = tk.BooleanVar(value=self.options[key])
+            tk.Checkbutton(self.settings,text=label,variable=var,bg=BG,fg=TEXT,selectcolor=CARD,
+                activebackground=BG,activeforeground=MINT,font=("Segoe UI",10),anchor="w",
+                command=lambda k=key:self.save(k,self.vars[k].get())).pack(fill="x",pady=1)
+        tk.Scale(self.settings,from_=5,to=45,label="Listening time after wake (seconds)",orient="horizontal",
+                 bg=BG,fg=TEXT,troughcolor=CARD,highlightthickness=0,variable=self.delay_var(),
+                 command=lambda n:self.save("delay",int(n))).pack(fill="x")
+        button(self.settings,"Clear conversation",self.clear).pack(anchor="w",pady=6)
+        root.bind("<Escape>",lambda e:root.withdraw())
+        root.bind("<FocusOut>",lambda e:root.after(140,self.blur))
+        root.protocol("WM_DELETE_WINDOW",root.withdraw)
+
+    def delay_var(self):
+        self.delay = tk.IntVar(value=self.options["delay"])
+        return self.delay
+
+    def save(self,key,value):
+        self.options[key] = value
+        self.change(key,value)
+        try:
+            self.path.write_text(json.dumps(self.options))
+        except OSError:
+            self.log("Could not save settings for the next launch.")
+
+    def blur(self):
+        if self.options["dismiss"] and not self.root.focus_displayof() and not self.root.grab_current():
+            self.root.withdraw()
+
+    def open(self):
+        if self.settings.winfo_manager():
+            self.toggle()
+        self.root.deiconify()
+        self.root.lift()
+        self.entry.focus_force()
+
+    def toggle(self):
+        back = bool(self.settings.winfo_manager())
+        (self.settings if back else self.chat).pack_forget()
+        (self.chat if back else self.settings).pack(fill="both",expand=True)
+        self.switch.configure(text="Settings" if back else "Back")
+        if back:
+            self.entry.focus_set()
+
+    def clear(self):
+        self.history.configure(state="normal")
+        self.history.delete("1.0","end")
+        self.history.configure(state="disabled")
+
+    def log(self,text):
+        self.history.configure(state="normal")
+        self.history.insert("end",str(text)+"\n\n","user" if str(text).startswith("You  /") else "")
+        self.history.see("end")
+        self.history.configure(state="disabled")
