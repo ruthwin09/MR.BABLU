@@ -26,6 +26,22 @@ def receive(text, armed, send):
 
 
 def listen(send, stop, armed):
+    delay = 1
+    while not stop.is_set():
+        started = time.monotonic()
+        session(send, stop, armed)
+        if stop.is_set():
+            return
+        armed.clear()
+        send("status","Reconnecting Windows speech")
+        if time.monotonic()-started > 20:
+            delay = 1
+        if stop.wait(delay):
+            return
+        delay = min(15, delay*2)
+
+
+def session(send, stop, armed):
     try:
         script = Path(__file__).with_name("listen.ps1").read_text()
         with subprocess.Popen(["powershell.exe","-NoProfile","-NonInteractive","-Command",script],
@@ -43,10 +59,8 @@ def listen(send, stop, armed):
                     send("status","Windows speech ready")
                 elif not voice.speaking.is_set():
                     receive(line,armed,send)
-            if not stop.is_set():
-                send("offline","Windows speech stopped.")
-    except Exception as exc:
-        send("offline",str(exc))
+    except (OSError, subprocess.SubprocessError):
+        return
 
 
 class Approval:
