@@ -8,7 +8,7 @@ function Wait-Result($operation,$type) {
 $r=[Windows.Media.SpeechRecognition.SpeechRecognizer,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime]::new()
 $commands=[string[]]@('hey bablu','hey babloo','hey bub lu','hey bab loo','open youtube','open google','open github','open gmail','open calculator','open notepad','open paint','go to sleep','cancel','confirm','quit bablu','what time is it','list reminders','help','type hello','type hello world','type thank you','read my screen','remind me in ten seconds to drink water','remind me in five minutes to study','remind me at three PM to study')
 $commands += [string[]]@($commands[4..($commands.Length-1)] | ForEach-Object { "hey bablu $_" })
-$c=[Windows.Media.SpeechRecognition.SpeechRecognitionListConstraint,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime]::new($commands)
+$c=[Windows.Media.SpeechRecognition.SpeechRecognitionListConstraint,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime]::new([string[]]$commands)
 $interface=[Windows.Media.SpeechRecognition.ISpeechRecognitionConstraint,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime]
 $list=[System.Collections.Generic.ICollection[object]].GetGenericTypeDefinition().MakeGenericType($interface)
 $list.GetMethod("Add").Invoke($r.Constraints,@($c))
