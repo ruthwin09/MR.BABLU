@@ -66,3 +66,17 @@ class Commands(unittest.TestCase):
     def test_no_ollama(self,reply,request):
         self.assertEqual(app.brain.plan("Capital of India?"),("reply","New Delhi"))
         reply.assert_called_once_with("Capital of India?")
+
+    @patch("actions.chrome_path",return_value="chrome.exe")
+    @patch("actions.subprocess.Popen")
+    def test_chrome(self, start, path):
+        start.return_value.wait.return_value = 0
+        for name in ("Chrome","Google Chrome","browser"):
+            app.command("Open "+name)
+            start.assert_called_with(["chrome.exe","--new-window","chrome://newtab/"])
+        start.return_value.wait.return_value = 1
+        app.command("Open Chrome")
+        self.assertIn("could not start",app.log.call_args.args[0])
+        path.return_value = None
+        app.command("Open Chrome")
+        self.assertIn("could not start",app.log.call_args.args[0])
