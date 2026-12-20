@@ -13,7 +13,7 @@ REACTIONS = json.loads(Path(__file__).with_name("reactions.js").read_text().spli
 
 
 class Companion:
-    def __init__(self, root, rect, send):
+    def __init__(self, root, rect, send, standby=False):
         self.root, self.rect, self.send = root, rect, send
         self.state = "idle"
         self.until = 0
@@ -21,6 +21,8 @@ class Companion:
         self.process = None
         self.native = None
         self.ready = False
+        if standby:
+            return
         for base in (Path("."), Path(r"D:\BABLU-model\bubblu")):
             exe = base.resolve()/"node_modules/electron/dist/electron.exe"
             if exe.exists() and not os.getenv("BABLU_NATIVE"):
@@ -33,6 +35,17 @@ class Companion:
                 except OSError:
                     continue
         self.fallback()
+
+    def reveal(self):
+        if self.native is None and self.process is None:
+            self.fallback()
+
+    def conceal(self):
+        if self.native:
+            self.native.win.destroy()
+            self.native = None
+        self.react("idle")
+        self.state = "idle"
 
     def read(self):
         for line in self.process.stdout:
