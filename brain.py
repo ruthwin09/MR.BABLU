@@ -1,4 +1,5 @@
 import json
+import local_chat
 import base64
 import io
 import urllib.request
@@ -20,7 +21,28 @@ def request(endpoint, body=None):
         return json.load(res)
 
 
+def model_status(_=None):
+    try:
+        names = [item["name"] for item in request("tags")["models"]]
+        message = "Ollama models: "+(", ".join(names) or "none")
+    except OSError:
+        message = "Ollama is offline."
+    folder = local_chat.snapshot()
+    if folder:
+        message += " Cached chat model: "+folder.parent.parent.name.split("--")[-1]
+    return message
+
+
 def ask(kind, prompt, picture=None):
+    try:
+        return ollama(kind,prompt,picture)
+    except (RuntimeError,OSError):
+        if kind in ("chat","math","complete") and local_chat.snapshot():
+            return local_chat.reply(prompt)
+        raise
+
+
+def ollama(kind, prompt, picture=None):
     tags = {item["name"] for item in request("tags")["models"]}
     for model in MODELS[kind]:
         if model in tags or model+":latest" in tags:
@@ -55,6 +77,8 @@ def plan(command):
               "reply (answer directly). Never claim you took an action. User: ")
     try:
         data = json.loads(ask("plan", prompt+command))
+    except OSError:
+        return "reply", local_chat.reply(command)
     except RuntimeError:
         return "reply", ask("chat", command)
     if not isinstance(data, dict) or data.get("action") not in ("open","type","remind","math","reply"):
