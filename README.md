@@ -1,0 +1,43 @@
+# MR. BABLU
+
+A Windows desktop assistant prototype. Install Python 3.11 x64 with the Python launcher and [Ollama](https://ollama.com/download/windows). Start Ollama, then open PowerShell in this repository.
+
+~~~powershell
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\setup.ps1 -AI
+.\.venv\Scripts\python.exe bablu.py
+~~~
+
+Setup requires internet and several GB of free storage. Without Ollama, omit -AI for basic speech and desktop commands. For a typed preview with standard Python and Tk, run **python bablu.py --text**. Pasting still requires the setup dependencies.
+
+## Try it
+
+Allow desktop microphone access in Windows settings. Wait for Ready. Click Hide, say **Hey Bablu**, pause for the panel, then speak. Ctrl+Alt+B also opens it. Closing the panel hides it. Quit ends reminders and listening. Start Bablu again after reboot. Only run one copy.
+
+| Command | Result |
+| --- | --- |
+| Open YouTube | Opens the default browser |
+| Open YouTube piano lessons | Searches YouTube |
+| Open Notepad | Also supports Calculator, Paint, Google, Gmail and GitHub |
+| Type Good morning | Review, approve and click your destination within three seconds. Replaces the clipboard. Avoid terminals and sensitive fields. |
+| Remind me at 3.00 to study | Chooses the next 3 AM or PM in local time. Check the displayed time. |
+| Remind me in 10 minutes to call home | Stores a one-time reminder under %LOCALAPPDATA%\MrBablu. Overdue alerts appear on resume or next launch. |
+| List reminders | Displays pending alerts |
+| Fix my code, it fails for empty input | Choose a UTF-8 source file up to 9 KB. Review the complete diff before applying. A timestamped .bak is saved beside it. Python syntax is checked. Run your own project tests. |
+| Explain my screen | Approve a primary display capture for the local vision model |
+| Math 17 times 36 | Uses Phi or Qwen |
+| Chat tell me a joke | Uses the first installed quick chat model |
+| Code write a PowerShell script to list folders | Displays generated text only. No automatic shell execution. |
+| Complete a Python function for sorting dates | Prefers the smaller coder |
+
+## Optional models
+
+Run setup again with the switches you need. Set environment variables in the same PowerShell window before launching.
+
+- -AI pulls qwen3.5:4b and qwen2.5-coder:3b. -Extras also attempts smollm3:3b, lfm3:1.7b, qwen2.5-coder:1.5b, phi4-mini, gemma3:4b and moondream. Registry availability varies, especially LFM3. Check with ollama list and ollama show. Default tags do not guarantee Q4_K_M. Context is 4096 tokens or 8192 for repair. Models are requested on demand with a 90-second keep-alive.
+- Whisper small INT8 transcribes sound above a volume threshold for wake matching. This uses more CPU than a dedicated wake model and can mishear speech. Adjust $env:BABLU_RMS='0.012' if needed. Lower values detect quieter sound. No speaker authentication. Use Stop mic for privacy.
+- $env:BABLU_ASR='turbo' enables large-v3-turbo INT8 for separate follow-up utterances. With -QwenSpeech select '0.6B' or '1.7B' instead for Qwen3-ASR on CPU in float32. Larger models can use substantial memory and take time to download. SraVaani is not integrated.
+- Windows speech is the default. With -Kokoro set $env:BABLU_TTS='kokoro' for English. With -Piper set $env:BABLU_TTS='piper' and $env:PIPER_MODEL to a downloaded voice .onnx with its matching .onnx.json alongside it.
+- -Camera downloads both MediaPipe task assets. Click Camera off to enable. Hold an open palm to wake, a fist to hide or pinch to list reminders. Stop camera releases it.
+- Audio and camera frames are processed in memory. Prompts, selected code and approved screen captures go to local Ollama. Browser searches go online. Reminders and backups are plain text or unencrypted local data. Check generated code before applying.
+
+Run **python -m unittest -v** and **python bablu.py --text --smoke** for offline checks. Real model inference, audio, camera and cross-application typing require testing on your hardware.
