@@ -83,7 +83,9 @@ class Panel:
             self.log("Could not save settings for the next launch.")
 
     def blur(self):
-        if self.options["dismiss"] and not self.root.focus_displayof() and not self.root.grab_current():
+        focus = self.root.focus_displayof()
+        outside = focus is None or focus.winfo_toplevel() != self.root
+        if self.options["dismiss"] and outside and not self.root.grab_current():
             self.root.withdraw()
 
     def open(self):
