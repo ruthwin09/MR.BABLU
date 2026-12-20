@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.task
+*.onnx*
+*.bak
+*.sqlite*
+.env
