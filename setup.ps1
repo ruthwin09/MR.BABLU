@@ -11,7 +11,7 @@ if (!(Test-Path .venv\Scripts\python.exe)) {
 $python = '.\.venv\Scripts\python.exe'
 & $python -m pip install --upgrade pip
 Assert-Success
-$packages = @('faster-whisper','sounddevice','numpy','Pillow','pyautogui','pyperclip')
+$packages = @('faster-whisper','sounddevice','numpy','Pillow','pymupdf','pyautogui','pyperclip')
 if ($Camera) { $packages += @('mediapipe','opencv-python') }
 if ($QwenSpeech) { $packages += 'qwen-asr' }
 if ($Piper) { $packages += 'piper-tts' }
