@@ -248,7 +248,7 @@ def command(text):
             log("Hi, I'm Bablu. I'm listening.",True)
             return
         if question in ("what can you do","help"):
-            log("I can open apps, set reminders and type for you. Try open YouTube or list reminders.",True)
+            log("I can open apps, set reminders and type for you. Try open Chrome or list reminders.",True)
             return
         if question in ("which model are you using","model status","models"):
             job("answer",brain.model_status,"status")
@@ -334,7 +334,12 @@ def command(text):
         log("Opening search results for "+query,True)
     elif clean.startswith("open "):
         app = clean[5:].split()[0]
-        actions.launch(clean[5:])
+        try:
+            actions.launch(clean[5:])
+        except OSError:
+            pet.react("error",3)
+            log("Chrome could not start. Try running Bablu from your Windows desktop." if app in ("chrome","browser") or clean=="open google chrome" else "Windows could not open that app or site.",True)
+            return
         pet.react({"youtube":"video","gmail":"mail","github":"coding","calculator":"math",
                    "notepad":"typing"}.get(app,"browse"),2.8)
         log("Opening "+clean[5:], True)
