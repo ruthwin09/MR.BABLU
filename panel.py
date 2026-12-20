@@ -3,7 +3,7 @@ import tkinter as tk
 
 
 BG, CARD, TEXT, MUTED, WHITE = "#080808","#202020","#f7f7f7","#aaaaaa","#ffffff"
-DEFAULTS = dict(mic=True, speak=True, text_replies=True, continuous=True, beep=True, dismiss=True, delay=18)
+DEFAULTS = dict(mic=True, speak=True, text_replies=True, continuous=True, scout=True, beep=True, dismiss=True, delay=18)
 
 
 class Panel:
@@ -57,7 +57,7 @@ class Panel:
         self.log("Ask me anything.")
         self.settings = tk.Frame(body,bg=BG)
         self.vars = {}
-        for key,label in (("mic","Listen for Hey Bablu"),("continuous","Keep listening after wake"),("speak","Speak replies"),("text_replies","Show replies above Bablu"),("beep","Beep when I wake Bablu"),
+        for key,label in (("mic","Listen for Hey Bablu"),("continuous","Keep listening after wake"),("speak","Speak replies"),("text_replies","Show replies above Bablu"),("scout","Show animated UFO helper"),("beep","Beep when I wake Bablu"),
                           ("dismiss","Hide panel when I click away")):
             var = self.vars[key] = tk.BooleanVar(value=self.options[key])
             tk.Checkbutton(self.settings,text=label,variable=var,bg=BG,fg=TEXT,selectcolor=CARD,
@@ -72,7 +72,7 @@ class Panel:
         root.protocol("WM_DELETE_WINDOW",root.withdraw)
 
     def resize(self, settings):
-        h = 350 if settings else 188
+        h = 378 if settings else 188
         self.root.geometry(f"292x{h}+{max(0,self.rect.right-402)}+{max(0,self.rect.bottom-h-8)}")
 
     def delay_var(self):

@@ -13,6 +13,8 @@ from pathlib import Path
 from panel import Panel
 from reply_bubble import ReplyBubble
 from companion import Companion
+from scout import Scout
+import desktop_focus
 import handsfree
 import actions, brain, hands, voice
 from reminders import Agenda, parse
@@ -32,6 +34,8 @@ standby = False
 fallback = False
 panel = None
 bubble = None
+scout = None
+focus_request = None
 typed = job_typed = False
 hotkey_down = False
 deadline = 0
@@ -49,6 +53,8 @@ def setting(key,value):
     global mic, fallback, deadline
     if key == "text_replies" and not value and bubble:
         bubble.hide()
+    if key == "scout" and scout:
+        scout.set_enabled(value)
     if key == "continuous" and not value:
         deadline = time.monotonic() + (panel.options["delay"] if panel else 18)
     if key != "mic":
@@ -106,6 +112,8 @@ def show():
     global target
     if standby:
         pet.reveal()
+        if scout:
+            scout.reveal()
     if root.state() != "normal":
         target = user.GetForegroundWindow()
     if voice_only:
@@ -203,6 +211,71 @@ def job(event, fn, *args):
     worker(fn, *args, result=event)
 
 
+def run_scout(point, perform, finished, failed):
+    """Keep plain actions available if the visual helper is disabled."""
+    if scout and scout.active:
+        log("The UFO is working. Say cancel to stop, or wait for it to return.",True)
+        return
+    if scout and scout.enabled:
+        if scout.start(point, perform, finished, failed):
+            pet.react("working")
+        return
+    try:
+        finished(perform(threading.Event()))
+    except Exception as exc:
+        failed(str(exc))
+
+
+def launch_task(name, reaction, message):
+    def perform(cancelled):
+        if cancelled.is_set():
+            raise RuntimeError("Action cancelled.")
+        return actions.launch(name)
+    def finished(_):
+        pet.react(reaction,2.8)
+        log(message,True)
+    def failed(reason):
+        pet.react("error",3)
+        if "cancel" in reason.lower():
+            log(reason,True)
+        else:
+            log("Chrome could not start. Check that Chrome opens normally from the Windows Start menu."
+                if name in actions.CHROME_NAMES else "Windows could not open that app or site.",True)
+    point = scout.taskbar_target() if scout else None
+    run_scout(point,perform,finished,failed)
+
+
+def type_at(value, field):
+    def perform(cancelled):
+        if cancelled.is_set() or not field.matches(check_accessibility=True):
+            raise ValueError("The focused text box changed or was cancelled. No text was entered.")
+        handsfree.type_text(value,field.window,guard=field.matches,cancelled=cancelled,
+                            pace=.025 if scout and scout.enabled else 0)
+    def finished(_):
+        pet.react("done",2)
+        log("Typing finished.",True)
+    def failed(reason):
+        pet.react("error",3)
+        log(reason,True)
+    point = scout.near(field.point) if scout else None
+    run_scout(point,perform,finished,failed)
+
+
+def prepare_type(value, expected, confirm=True):
+    global focus_request
+    if focus_request is not None or (scout and scout.active):
+        log("A task is already running. Wait or say cancel.",True)
+        return
+    token = focus_request = object()
+    pet.react("review")
+    def find_field():
+        try:
+            return token,value,desktop_focus.capture(expected),None,confirm
+        except Exception as exc:
+            return token,value,None,str(exc),confirm
+    worker(find_field,result="focus_target")
+
+
 def review(title, body, callback):
     global review_box
     pet.react("review")
@@ -243,35 +316,55 @@ def paste(text):
         if user.GetWindowThreadProcessId(hwnd, None) == ctypes.windll.kernel32.GetCurrentThreadId():
             send("error","Select a different window first.")
             return
-        worker(handsfree.type_text if panel else actions.dictate, text, hwnd, result="pasted")
+        if panel:
+            prepare_type(text,hwnd,confirm=False)
+        else:
+            worker(actions.dictate, text, hwnd, result="pasted")
     paste_timer = root.after(3000, capture)
 
 
 def command(text):
-    global paste_timer, review_box
+    global paste_timer, review_box, focus_request
     if not continuous():
         armed.clear()
     text = text.strip()
     if not text:
         return
+    foreground = desktop_focus.foreground() if voice_only else None
     show()
     if bubble:
         bubble.hide()
     log("You  /  "+text)
     clean = handsfree.normalize_command(text)
     question = re.sub(r"^(?:hey bablu|bablu|chat)[, ]+", "",clean.replace("’","'"))
+    if question == "cancel" and focus_request is not None:
+        focus_request = None
+        pet.react("cancelled",2)
+        log("Cancelled before typing.",True)
+        return
+    if question == "cancel" and scout and scout.active:
+        scout.cancel()
+        return
     if voice_only and question in ("stop listening","stop listening bablu","pause listening",
                                    "stop","go to sleep","sleep","take a nap"):
         if approval.action:
             approval.resolve("cancel")
+        focus_request = None
+        if scout and scout.active:
+            scout.cancel()
         hide()
         if question in ("go to sleep","sleep","take a nap"):
             pet.react("sleeping")
             if standby:
                 pet.conceal()
+                if scout:
+                    scout.conceal()
         else:
             pet.react("idle")
             log("Paused. Say Hey Bablu to wake me again.",True)
+        return
+    if focus_request is not None:
+        log("Finding your focused text box. Wait or say cancel.",True)
         return
     if not approval.action and not review_box and not paste_timer:
         if question in ("who are you","what is your name","whats your name","what's your name",
@@ -306,15 +399,12 @@ def command(text):
             log("Try open YouTube, open calculator, type hello, list reminders, or remind me in ten seconds to drink water.",True)
             return
         if not typed and clean.startswith("type "):
-            hwnd = user.GetForegroundWindow()
-            value = text[5:].rstrip(".")
+            match = re.search(r"\btype\s+(.+)",text,re.I)
+            value = match.group(1).strip() if match else clean[5:]
             if len(value)>240 or not value.isprintable():
                 log("Please dictate a short single line.",True)
                 return
-            def write():
-                handsfree.type_text(value,hwnd)
-                pet.react("done",2)
-            ask_voice("Type into the current window. "+value,write)
+            prepare_type(value,foreground)
             return
         if clean.startswith("remind me"):
             text = clean
@@ -350,6 +440,8 @@ def command(text):
         hide()
         if standby and clean!="cancel":
             pet.conceal()
+            if scout:
+                scout.conceal()
     elif clean in ("reminders","list reminders","show reminders"):
         pet.react("clock",3)
         log("\n".join(datetime.fromtimestamp(t).strftime("%a %I:%M %p")+"  "+s
@@ -365,25 +457,12 @@ def command(text):
             log("What should I search for?",True)
             return
         site = "youtube" if clean.startswith("search youtube") else "chrome search" if clean.startswith("search chrome") else "google"
-        try:
-            actions.launch(site+" "+query)
-        except OSError:
-            pet.react("error",3)
-            log("I couldn't open the browser. Check that it is installed and try again.",True)
-            return
-        pet.react("video" if site=="youtube" else "browse",2.5)
-        log("Opening search results for "+query,True)
+        launch_task(site+" "+query,"video" if site=="youtube" else "browse",
+                    "Opening search results for "+query)
     elif clean.startswith("open "):
         app = clean[5:].split()[0]
-        try:
-            actions.launch(clean[5:])
-        except (OSError, ValueError):
-            pet.react("error",3)
-            log("Chrome could not start. Check that Chrome opens normally from the Windows Start menu." if clean[5:] in actions.CHROME_NAMES else "Windows could not open that app or site.",True)
-            return
-        pet.react({"youtube":"video","gmail":"mail","github":"coding","calculator":"math",
-                   "notepad":"typing"}.get(app,"browse"),2.8)
-        log("Opening "+clean[5:], True)
+        launch_task(clean[5:],{"youtube":"video","gmail":"mail","github":"coding","calculator":"math",
+                               "notepad":"typing"}.get(app,"browse"),"Opening "+clean[5:])
     elif clean.startswith("type "):
         value = text[5:]
         review("Paste in 3 seconds", "After approval, click the destination field within 3 seconds. "
@@ -420,7 +499,7 @@ def dispatch(event, data):
 
 
 def handle(event, data):
-    global busy, mic, fallback
+    global busy, mic, fallback, focus_request
     if event in ("plan","patch","answer","failed"):
         busy = False
     if event == "spoken":
@@ -479,6 +558,18 @@ def handle(event, data):
         trace("command received")
         command(data)
         trace("command dispatched")
+    elif event == "focus_target":
+        token,value,field,error,confirm = data
+        if token is not focus_request:
+            return
+        focus_request = None
+        if error:
+            pet.react("error",3)
+            log(error,True)
+        elif confirm:
+            ask_voice("Type into the selected text box. "+value,lambda:type_at(value,field))
+        else:
+            type_at(value,field)
     elif event in ("capture","typed_capture"):
         job("answer",brain.screen,data)
     elif event == "patch":
@@ -527,7 +618,8 @@ def handle(event, data):
 def poll():
     global last_check, hotkey_down
     root.after(100,poll)
-    pet.tick(armed.is_set() and not busy,voice.speaking.is_set(),busy)
+    activity = "working" if scout and scout.active else busy
+    pet.tick(armed.is_set() and not activity,voice.speaking.is_set(),activity)
     pressed = bool(user.GetAsyncKeyState(0x42) & 0x8000 and user.GetAsyncKeyState(0x11) & 0x8000 and user.GetAsyncKeyState(0x12) & 0x8000)
     if pressed and not hotkey_down:
         wake()
@@ -587,6 +679,7 @@ if __name__ == "__main__":
         panel = Panel(root,rect,home/"settings.json",lambda text:send("typed",text),setting,status)
         pet = Companion(root,rect,send,standby=standby)
         bubble = ReplyBubble(root,rect,panel.open)
+        scout = Scout(root,rect,enabled=panel.options["scout"],visible=not standby)
         last_check = deadline = 0
         mic = threading.Event()
         if "--smoke" in sys.argv:
@@ -600,6 +693,7 @@ if __name__ == "__main__":
             root.mainloop()
         finally:
             mic.set()
+            scout.close()
             pet.close()
         sys.exit()
     bg = "#111629"
