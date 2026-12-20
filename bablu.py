@@ -10,6 +10,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext
 from datetime import datetime
 from pathlib import Path
+from panel import Panel
 from companion import Companion
 import handsfree
 import actions, brain, hands, voice
@@ -27,12 +28,45 @@ target = None
 alerts = set()
 voice_only = False
 fallback = False
+panel = None
+typed = job_typed = False
+
+
+def setting(key,value):
+    global mic, fallback
+    if key != "mic":
+        return
+    if mic:
+        mic.set()
+    armed.clear()
+    if not value:
+        status.set("Microphone off • Type a prompt")
+        return
+    fallback = False
+    status.set("Starting microphone…")
+    mic = threading.Event()
+    start_listener(voice.listen)
+
+
+def start_listener(fn):
+    token = mic
+    def forward(event,data):
+        if not token.is_set():
+            send(event,data)
+    worker(fn,forward,token,armed)
+
+
 approval = handsfree.Approval()
 
 
 def ask_voice(prompt, callback):
     approval.request(callback)
     pet.react("review")
+    if panel:
+        panel.log(prompt+". Confirm or cancel.")
+        if not panel.options["speak"]:
+            panel.open()
+            return
     worker(voice.speak,prompt+". Say confirm or cancel.",result="prompted")
 
 
@@ -85,17 +119,19 @@ def wake():
     pet.react("idle")
     if not voice_only:
         entry.focus_set()
-    if voice_only and not armed.is_set():
+    if voice_only and not armed.is_set() and (not panel or panel.options["beep"]):
         worker(cue)
         trace("wake accepted")
     armed.set()
-    deadline = time.monotonic()+18
+    deadline = time.monotonic()+(panel.options["delay"] if panel else 18)
     status.set("Listening…  •  Say a command" if mic else "Microphone off • Type a command")
 
 
 def log(text, read=False):
     if voice_only:
-        if read:
+        if panel:
+            panel.log(text)
+        if read and (not panel or panel.options["speak"]):
             worker(voice.speak,str(text)[:600],result="spoken")
         return
     output.configure(state="normal")
@@ -134,9 +170,10 @@ def toggle_camera():
 
 
 def job(event, fn, *args):
-    global busy
+    global busy, job_typed
     if busy:
         raise ValueError("A model is already working. Try again shortly.")
+    job_typed = typed
     busy = {"patch":"coding","plan":"thinking"}.get(event,"scan" if fn is brain.screen else
             {"math":"math","code":"coding","complete":"coding","chat":"chat"}.get(args[0],"thinking"))
     log("Working locally…")
@@ -183,7 +220,7 @@ def paste(text):
         if user.GetWindowThreadProcessId(hwnd, None) == ctypes.windll.kernel32.GetCurrentThreadId():
             send("error","Select a different window first.")
             return
-        worker(actions.dictate, text, hwnd, result="pasted")
+        worker(handsfree.type_text if panel else actions.dictate, text, hwnd, result="pasted")
     paste_timer = root.after(3000, capture)
 
 
@@ -212,7 +249,7 @@ def command(text):
         if clean == "help":
             log("Try open YouTube, open calculator, type hello, list reminders, or remind me in ten seconds to drink water.",True)
             return
-        if clean.startswith("type "):
+        if not typed and clean.startswith("type "):
             hwnd = user.GetForegroundWindow()
             value = text[5:].rstrip(".")
             if len(value)>240 or not value.isprintable():
@@ -225,14 +262,14 @@ def command(text):
             return
         if clean.startswith("remind me"):
             text = clean
-        if re.match(r"(fix|debug|repair)\b",clean):
+        if not typed and re.match(r"(fix|debug|repair)\b",clean):
             source = os.getenv("BABLU_SOURCE")
             if not source or not Path(source).is_file():
                 log("Set BABLU SOURCE to the source file you want me to repair first.",True)
                 return
             ask_voice("Analyze "+Path(source).name,lambda:job("patch",actions.repair,Path(source),text))
             return
-        if "screen" in clean and not clean.startswith("remind me"):
+        if not typed and "screen" in clean and not clean.startswith("remind me"):
             ask_voice("Capture your primary screen for local analysis",lambda:job("answer",brain.screen,text))
             return
     if review_box or paste_timer:
@@ -271,7 +308,7 @@ def command(text):
     elif clean.startswith("type "):
         value = text[5:]
         review("Paste in 3 seconds", "After approval, click the destination field within 3 seconds. "
-               "This replaces the clipboard and pastes into the active window.\n\n"+value, lambda: paste(value))
+               "Text will be entered in the active window.\n\n"+value, lambda: paste(value))
     elif re.match(r"(fix|debug|repair)\b",clean):
         pet.react("review")
         file = filedialog.askopenfilename(title="Choose the source file to repair")
@@ -283,7 +320,7 @@ def command(text):
         if messagebox.askyesno("Screen access","Capture your primary display for local analysis?"):
             hide()
             pet.react("scan",2)
-            root.after(400,lambda: send("capture",text))
+            root.after(400,lambda origin=typed: send("typed_capture" if origin else "capture",text))
         else:
             pet.react("cancelled",1.5)
     elif clean.split(" ")[0] in ("chat","math","complete","code","calculate"):
@@ -294,6 +331,16 @@ def command(text):
 
 
 def dispatch(event, data):
+    global typed
+    previous = typed
+    typed = event in ("typed","typed_capture") or (job_typed and event in ("plan","patch","answer","failed"))
+    try:
+        handle(event,data)
+    finally:
+        typed = previous
+
+
+def handle(event, data):
     global busy, mic, fallback
     if event in ("plan","patch","answer","failed"):
         busy = False
@@ -308,6 +355,11 @@ def dispatch(event, data):
     if event == "pet":
         if data == "fallback":
             pet.fallback()
+        elif data == "panel":
+            if panel:
+                panel.open()
+            else:
+                show()
         elif data == "quit":
             root.destroy()
         elif data == "wake":
@@ -322,7 +374,7 @@ def dispatch(event, data):
         if voice_only:
             if not fallback:
                 fallback = True
-                worker(handsfree.listen,send,mic,armed)
+                start_listener(handsfree.listen)
             else:
                 pet.react("error")
                 log("Microphone unavailable. Check Windows speech permissions.",True)
@@ -340,11 +392,11 @@ def dispatch(event, data):
             command("list reminders")
         else:
             wake()
-    elif event == "command":
+    elif event in ("command","typed"):
         trace("command received")
         command(data)
         trace("command dispatched")
-    elif event == "capture":
+    elif event in ("capture","typed_capture"):
         job("answer",brain.screen,data)
     elif event == "patch":
         path, raw, new, diff = data
@@ -352,7 +404,7 @@ def dispatch(event, data):
             backup = actions.apply(path,raw,new)
             pet.react("done",2.5)
             log("Backup: "+str(backup))
-        if voice_only:
+        if voice_only and not typed:
             if len(diff)>400:
                 log("This change is too long to review by voice. No file was changed.",True)
             else:
@@ -361,7 +413,7 @@ def dispatch(event, data):
         review("Apply repair",str(path)+"\n\n"+diff,save)
     elif event == "pasted":
         pet.react("done",2)
-        log("Paste shortcut sent.")
+        log("Typing finished.")
     elif event == "plan":
         action, value = data
         if action == "reply":
@@ -369,11 +421,11 @@ def dispatch(event, data):
         elif action == "math":
             job("answer",brain.ask,"math",value)
         elif action == "remind":
-            if voice_only:
+            if voice_only and not typed:
                 ask_voice(value,lambda:command(value))
             elif parse(value) and messagebox.askyesno("Schedule reminder?",value):
                 command(value)
-        elif voice_only and action=="open":
+        elif voice_only and not typed and action=="open":
             ask_voice("Open "+value,lambda:command("open "+value))
         elif action == "type" or messagebox.askyesno("Open application?",value):
             command(action+" "+value)
@@ -381,6 +433,8 @@ def dispatch(event, data):
         show()
         pet.react("happy" if event=="answer" else "error",2.1)
         if voice_only and event in ("error","failed"):
+            if panel and event=="error":
+                panel.log("Action unavailable. Check your settings.")
             if event=="failed":
                 log("I could not finish that task. Check the local model or try again.",True)
             return
@@ -444,13 +498,14 @@ if __name__ == "__main__":
     root.attributes("-topmost",True)
     if voice_only:
         status = tk.StringVar()
+        panel = Panel(root,rect,home/"settings.json",lambda text:send("typed",text),setting,status)
         pet = Companion(root,rect,send)
         last_check = deadline = 0
         mic = threading.Event()
         if "--smoke" in sys.argv:
             root.after(1200,root.destroy)
         else:
-            worker(voice.listen,send,mic,armed)
+            setting("mic",panel.options["mic"])
         poll()
         try:
             root.mainloop()
