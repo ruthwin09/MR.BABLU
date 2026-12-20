@@ -69,14 +69,36 @@ class Commands(unittest.TestCase):
 
     @patch("actions.chrome_path",return_value="chrome.exe")
     @patch("actions.subprocess.Popen")
-    def test_chrome(self, start, path):
+    @patch("actions.os.startfile")
+    def test_chrome(self, shell, start, path):
+        for name in ("Chrome","Google Chrome","browser"):
+            app.command("Open "+name)
+            shell.assert_called_with("chrome.exe","open",arguments="--new-window")
+        start.assert_not_called()
+        shell.side_effect = OSError("Shell unavailable")
         start.return_value.wait.return_value = 0
         for name in ("Chrome","Google Chrome","browser"):
             app.command("Open "+name)
-            start.assert_called_with(["chrome.exe","--new-window","chrome://newtab/"])
+            start.assert_called_with(["chrome.exe","--new-window"])
         start.return_value.wait.return_value = 1
         app.command("Open Chrome")
         self.assertIn("could not start",app.log.call_args.args[0])
         path.return_value = None
         app.command("Open Chrome")
         self.assertIn("could not start",app.log.call_args.args[0])
+
+    @patch("actions.launch")
+    def test_natural_commands(self, launch):
+        for text in ("please open Chrome", "can you launch Chrome", "Open chrome for me",
+                     "Start Chrome", "open a browser"):
+            app.command(text)
+            self.assertIn(launch.call_args.args[0], ("chrome","browser"))
+        app.command("Open Chrome and search for Python tutorials")
+        launch.assert_called_with("chrome search python tutorials")
+
+    @patch("actions.chrome_path",return_value="chrome.exe")
+    @patch("actions.os.startfile")
+    def test_chrome_search(self,shell,path):
+        app.actions.launch("chrome search c++ tutorials")
+        shell.assert_called_once_with("chrome.exe","open",
+            arguments='--new-window "https://www.google.com/search?q=c%2B%2B+tutorials"')

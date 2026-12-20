@@ -24,8 +24,9 @@ class Startup(TestCase):
             root.update()
             self.assertFalse(root.winfo_children())
 
+    @patch("actions.os.startfile", side_effect=OSError)
     @patch("actions.webbrowser.open")
-    def test_browser(self,browser):
+    def test_browser(self,browser,shell):
         actions.launch("google c++ tutorial")
         browser.assert_called_with("https://www.google.com/search?q=c%2B%2B+tutorial")
         actions.launch("youtube piano lessons")

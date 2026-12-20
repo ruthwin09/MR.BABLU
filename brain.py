@@ -101,7 +101,7 @@ def screen(prompt):
 
 def plan(command):
     prompt = ("Return JSON with action and value strings. Allowed actions: open (value one of "
-              "youtube, google, github, notepad, calculator), type (literal text), "
+              "chrome, youtube, google, github, gmail, notepad, calculator, paint), type (literal text), "
               "remind (English 'remind me at 3 PM to study' syntax), math (problem), "
               "reply (answer directly). Never claim you took an action. User: ")
     try:

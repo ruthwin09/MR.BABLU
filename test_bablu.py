@@ -34,8 +34,9 @@ class Tests(unittest.TestCase):
         s = "Hey, Bablu! Open YouTube"
         self.assertEqual(s[voice.wake(s).end():],"Open YouTube")
 
+    @patch("actions.os.startfile", side_effect=OSError)
     @patch("actions.webbrowser.open")
-    def test_launch(self, browser):
+    def test_launch(self, browser, shell):
         actions.launch("YouTube")
         browser.assert_called_once_with("https://www.youtube.com/")
         self.assertRaises(ValueError,actions.launch,"cmd.exe")

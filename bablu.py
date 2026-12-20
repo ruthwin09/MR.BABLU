@@ -258,7 +258,7 @@ def command(text):
     if bubble:
         bubble.hide()
     log("You  /  "+text)
-    clean = text.lower().rstrip(".!?")
+    clean = handsfree.normalize_command(text)
     question = re.sub(r"^(?:hey bablu|bablu|chat)[, ]+", "",clean.replace("’","'"))
     if voice_only and question in ("stop listening","stop listening bablu","pause listening",
                                    "stop","go to sleep","sleep","take a nap"):
@@ -359,22 +359,27 @@ def command(text):
         agenda.add(when, task)
         pet.react("clock",3)
         log(when.strftime("Reminder set for %a %d %b, %I:%M %p — ")+task, True)
-    elif clean.startswith(("search google for ","search youtube for ","search for ")):
+    elif clean.startswith(("search google for ","search youtube for ","search chrome for ","search for ")):
         query = clean.split(" for ",1)[1].strip()
         if not query:
             log("What should I search for?",True)
             return
-        site = "youtube" if clean.startswith("search youtube") else "google"
-        actions.launch(site+" "+query)
+        site = "youtube" if clean.startswith("search youtube") else "chrome search" if clean.startswith("search chrome") else "google"
+        try:
+            actions.launch(site+" "+query)
+        except OSError:
+            pet.react("error",3)
+            log("I couldn't open the browser. Check that it is installed and try again.",True)
+            return
         pet.react("video" if site=="youtube" else "browse",2.5)
         log("Opening search results for "+query,True)
     elif clean.startswith("open "):
         app = clean[5:].split()[0]
         try:
             actions.launch(clean[5:])
-        except OSError:
+        except (OSError, ValueError):
             pet.react("error",3)
-            log("Chrome could not start. Try running Bablu from your Windows desktop." if app in ("chrome","browser") or clean=="open google chrome" else "Windows could not open that app or site.",True)
+            log("Chrome could not start. Check that Chrome opens normally from the Windows Start menu." if clean[5:] in actions.CHROME_NAMES else "Windows could not open that app or site.",True)
             return
         pet.react({"youtube":"video","gmail":"mail","github":"coding","calculator":"math",
                    "notepad":"typing"}.get(app,"browse"),2.8)

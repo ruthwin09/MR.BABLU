@@ -14,6 +14,19 @@ def normalize(text):
             .replace("in five minutes","in 5 minutes").replace("at three pm","at 3 pm"))
 
 
+def normalize_command(text):
+    text = normalize(text)
+    text = re.sub(r"^(?:(?:hey )?bablu[, ]+|please\s+|(?:can|could|would) you\s+)+", "", text)
+    text = re.sub(r"\s+(?:please|for me)$", "", text)
+    text = re.sub(r"^(?:launch|start|open up|run)\s+", "open ", text)
+    text = re.sub(r"^open (?:the )?(google chrome|chrome|browser) and search(?: for)? (.+)$",
+                  r"search chrome for \2", text)
+    text = re.sub(r"^open the (chrome browser|google chrome browser|chrome|google chrome|browser)$", r"open \1", text)
+    if text == "open a browser":
+        text = "open browser"
+    return text
+
+
 def receive(text, armed, send):
     text = normalize(text)
     match = voice.wake(text)

@@ -2,6 +2,7 @@ import ast
 import difflib
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import webbrowser
@@ -13,6 +14,7 @@ import brain
 SITES = {"youtube":"https://www.youtube.com/", "github":"https://github.com/",
          "google":"https://www.google.com/", "gmail":"https://mail.google.com/"}
 APPS = {"notepad":"notepad.exe","calculator":"calc.exe","paint":"mspaint.exe"}
+CHROME_NAMES = {"chrome", "google chrome", "chrome browser", "google chrome browser", "browser"}
 
 
 def chrome_path():
@@ -21,22 +23,61 @@ def chrome_path():
             exe = Path(os.environ[base])/"Google/Chrome/Application/chrome.exe"
             if exe.is_file():
                 return exe
+    try:
+        import winreg
+        key_name = r"Software\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe"
+        for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            for view in (0, winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+                try:
+                    with winreg.OpenKey(hive, key_name, 0, winreg.KEY_READ | view) as key:
+                        value = winreg.QueryValue(key, None)
+                    exe = Path(os.path.expandvars(value.strip('"')))
+                    if exe.is_file():
+                        return exe
+                except (OSError, ValueError):
+                    continue
+    except ImportError:
+        pass
+    found = shutil.which("chrome.exe")
+    if found:
+        return Path(found)
     return None
+
+
+def open_chrome(url=None):
+    """Ask Windows to launch Chrome through the user's normal shell."""
+    exe = chrome_path()
+    args = "--new-window" if url is None else '--new-window "' + url.replace('"', '%22') + '"'
+    # ShellExecute uses the interactive user's App Paths and Chrome's existing
+    # instance, instead of requiring a new child process to survive our caller.
+    try:
+        os.startfile(str(exe) if exe else "chrome.exe", "open", arguments=args)
+        return
+    except OSError as shell_error:
+        if not exe:
+            raise FileNotFoundError("Google Chrome was not found in Windows.") from shell_error
+    cmd = [str(exe), "--new-window"]
+    if url:
+        cmd.append(url)
+    proc = subprocess.Popen(cmd)
+    try:
+        code = proc.wait(timeout=.8)
+    except subprocess.TimeoutExpired:
+        return
+    if code:
+        raise OSError("Chrome could not open a window.")
 
 
 def launch(name):
     name = name.lower().strip(" .!?")
-    if name in ("chrome","google chrome","browser"):
-        exe = chrome_path()
-        if not exe:
-            raise FileNotFoundError("Google Chrome is not installed in a standard location.")
-        proc = subprocess.Popen([str(exe),"--new-window","chrome://newtab/"])
-        try:
-            code = proc.wait(timeout=.6)
-        except subprocess.TimeoutExpired:
-            return
-        if code:
-            raise OSError("Chrome could not open a window.")
+    if name in CHROME_NAMES:
+        open_chrome()
+        return
+    if name.startswith("chrome search "):
+        query = name.removeprefix("chrome search ").strip()
+        if not query:
+            raise ValueError("What should I search for?")
+        open_chrome(SITES["google"]+"search?q="+quote_plus(query))
         return
     if name.startswith("google "):
         url = SITES["google"]+"search?q="+quote_plus(name[7:])
@@ -49,8 +90,11 @@ def launch(name):
         url = SITES[name]
     else:
         raise ValueError("Available: "+", ".join(["chrome",*SITES,*APPS]))
-    if not webbrowser.open(url):
-        raise OSError("Default browser could not be opened.")
+    try:
+        os.startfile(url)
+    except OSError:
+        if not webbrowser.open(url):
+            raise OSError("Default browser could not be opened.")
 
 
 def dictate(text, target):
