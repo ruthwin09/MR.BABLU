@@ -80,3 +80,13 @@ The pet listens on wake and thinks during AI requests. Each command pairs one of
 A green check means the repair was saved or the paste shortcut was sent. Bablu cannot confirm whether the destination accepted a paste. A red exclamation indicates an error. Cancel cannot undo a completed action.
 
 The app looks for Electron in the local node_modules or D:\BABLU-model\bubblu\node_modules. The bundled native renderer uses PyMuPDF with simplified colors when Electron is unavailable. To force native mode set $env:BABLU_NATIVE='1' in PowerShell. For a typed preview install pymupdf in the same Python environment first.
+
+## Start at Windows sign-in
+
+From this folder, run **powershell.exe -NoProfile -File .\startup.ps1** once as your normal Windows user. Keep the folder in place. The script checks Python, prefers the project's virtual environment, creates MR.BABLU.lnk in the current user's Startup folder, and verifies the saved shortcut. To undo, open shell:startup and remove that shortcut.
+
+Try **pythonw bablu.py --standby** for a hidden start. Say “Hey Bablu” or use Ctrl+Alt+B to reveal the pet. “Go to sleep” hides it again. The listener stays on. If microphone access is disabled in Bablu's settings, the pet starts visible so you can re-enable it.
+
+Open YouTube and Open Google work with the built-in Windows grammar. Type “search Google for Python examples” or “search YouTube for piano lessons” for custom searches. Speaking arbitrary search terms needs Whisper. Only explicit searches send queries to the selected search site. Loading a page requires a working internet connection. Chat and AI tasks use local models.
+
+Run **python check_models.py** in the same Python environment after setup. It tests installed Ollama models individually and unloads them after each check, so run it when no one else is using Ollama. For an existing cached Qwen2.5 Instruct checkpoint the optional local fallback needs torch and transformers in that environment. The 0.5B model is preferred for speed. This chat fallback does not provide vision or edit files.
