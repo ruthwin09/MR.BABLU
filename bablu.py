@@ -1,0 +1,294 @@
+import ctypes
+from ctypes import wintypes
+import os
+import queue
+import re
+import sys
+import threading
+import time
+import tkinter as tk
+from tkinter import filedialog, messagebox, scrolledtext
+from datetime import datetime
+from pathlib import Path
+import actions, brain, hands, voice
+from reminders import Agenda, parse
+
+user = ctypes.windll.user32
+user.GetForegroundWindow.restype = ctypes.c_void_p
+events = queue.Queue()
+armed = threading.Event()
+mic = camera = None
+busy = False
+target = None
+alerts = set()
+
+
+def send(event, data):
+    events.put((event, data))
+
+
+def worker(fn, *args, result=None):
+    def run():
+        try:
+            value = fn(*args)
+            if result:
+                send(result, value)
+        except Exception as e:
+            send("failed" if result else "error", str(e))
+    threading.Thread(target=run, daemon=True).start()
+
+
+def show():
+    global target
+    if root.state() != "normal":
+        target = user.GetForegroundWindow()
+    root.deiconify()
+    root.lift()
+
+
+def hide():
+    armed.clear()
+    root.withdraw()
+
+
+def wake():
+    global deadline
+    show()
+    armed.set()
+    deadline = time.monotonic()+18
+    status.set("Listening…  •  Say a command" if mic else "Microphone off • Type a command")
+
+
+def log(text, read=False):
+    output.configure(state="normal")
+    output.insert("end", str(text)+"\n\n")
+    output.see("end")
+    output.configure(state="disabled")
+    if read and audio.get():
+        worker(voice.speak, str(text)[:300])
+
+
+def toggle_mic():
+    global mic
+    if mic:
+        mic.set()
+        mic = None
+        armed.clear()
+        status.set("Microphone off")
+        mic_button.config(text="Start mic")
+    else:
+        mic = threading.Event()
+        mic_button.config(text="Stop mic")
+        status.set("Loading Whisper small…")
+        worker(voice.listen, send, mic, armed)
+
+
+def toggle_camera():
+    global camera
+    if camera:
+        camera.set()
+        camera = None
+        camera_button.config(text="Camera off")
+    else:
+        camera = threading.Event()
+        camera_button.config(text="Stop camera")
+        worker(hands.watch, send, camera)
+
+
+def job(event, fn, *args):
+    global busy
+    if busy:
+        raise ValueError("A model is already working. Try again shortly.")
+    busy = True
+    log("Working locally…")
+    worker(fn, *args, result=event)
+
+
+def review(title, body, callback):
+    box = tk.Toplevel(root)
+    box.title(title)
+    box.attributes("-topmost", True)
+    area = scrolledtext.ScrolledText(box, width=85, height=24, wrap="word")
+    area.pack(fill="both", expand=True)
+    area.insert("1.0", body)
+    area.configure(state="disabled")
+    def accept():
+        box.destroy()
+        try:
+            callback()
+        except Exception as e:
+            log(e)
+    tk.Button(box, text="Cancel", command=box.destroy).pack(side="right")
+    tk.Button(box, text=title, command=accept).pack(side="right")
+    box.grab_set()
+
+
+def paste(text):
+    hide()
+    def capture():
+        hwnd = user.GetForegroundWindow()
+        if user.GetWindowThreadProcessId(hwnd, None) == ctypes.windll.kernel32.GetCurrentThreadId():
+            send("error","Select a different window first.")
+            return
+        worker(actions.dictate, text, hwnd)
+    root.after(3000, capture)
+
+
+def command(text):
+    armed.clear()
+    text = text.strip()
+    if not text:
+        return
+    show()
+    log("You  /  "+text)
+    clean = text.lower().rstrip(".!?")
+    if clean in ("hide","sleep","cancel","go to sleep"):
+        hide()
+    elif clean in ("reminders","list reminders","show reminders"):
+        log("\n".join(datetime.fromtimestamp(t).strftime("%a %I:%M %p")+"  "+s
+                      for _,t,s in agenda.pending()) or "No reminders scheduled.")
+    elif clean.startswith("remind me"):
+        when, task = parse(text)
+        agenda.add(when, task)
+        log(when.strftime("Reminder set for %a %d %b, %I:%M %p — ")+task, True)
+    elif clean.startswith("open "):
+        actions.launch(clean[5:])
+        log("Opening "+clean[5:], True)
+    elif clean.startswith("type "):
+        value = text[5:]
+        review("Paste in 3 seconds", "After approval, click the destination field within 3 seconds. "
+               "This replaces the clipboard and pastes into the active window.\n\n"+value, lambda: paste(value))
+    elif re.match(r"(fix|debug|repair)\b",clean):
+        file = filedialog.askopenfilename(title="Choose the source file to repair")
+        if file:
+            job("patch",actions.repair,Path(file),text)
+    elif "screen" in clean:
+        if messagebox.askyesno("Screen access","Capture your primary display for local analysis?"):
+            hide()
+            root.after(400,lambda: send("capture",text))
+    elif clean.split(" ")[0] in ("chat","math","complete","code","calculate"):
+        kind = clean.split(" ")[0]
+        job("answer",brain.ask,"math" if kind=="calculate" else kind,text)
+    else:
+        job("plan",brain.plan,text)
+
+
+def dispatch(event, data):
+    global busy, mic
+    if event in ("plan","patch","answer","failed"):
+        busy = False
+    if event == "status":
+        status.set(data)
+    elif event == "offline":
+        mic = None
+        mic_button.config(text="Start mic")
+        status.set("Voice unavailable • Type below")
+        log(data)
+    elif event == "wake":
+        wake()
+    elif event == "gesture":
+        if data == "Closed_Fist":
+            hide()
+        elif data == "pinch":
+            command("list reminders")
+        else:
+            wake()
+    elif event == "command":
+        command(data)
+    elif event == "capture":
+        job("answer",brain.screen,data)
+    elif event == "patch":
+        path, raw, new, diff = data
+        review("Apply repair",str(path)+"\n\n"+diff,lambda: log("Backup: "+str(actions.apply(path,raw,new))))
+    elif event == "plan":
+        action, value = data
+        if action == "reply":
+            log(value,True)
+        elif action == "math":
+            job("answer",brain.ask,"math",value)
+        elif action == "remind":
+            if parse(value) and messagebox.askyesno("Schedule reminder?",value):
+                command(value)
+        elif action == "type" or messagebox.askyesno("Open application?",value):
+            command(action+" "+value)
+    else:
+        show()
+        log(data,event=="answer")
+
+
+def poll():
+    global last_check
+    root.after(100,poll)
+    if user.GetAsyncKeyState(0x42) & 0x8000 and user.GetAsyncKeyState(0x11) & 0x8000 and user.GetAsyncKeyState(0x12) & 0x8000:
+        wake()
+    try:
+        while not events.empty():
+            dispatch(*events.get_nowait())
+        if armed.is_set() and time.monotonic()>deadline:
+            armed.clear()
+        if not armed.is_set() and status.get().startswith("Listening"):
+            status.set("Ready • Say Hey Bablu")
+        if time.monotonic()-last_check >= 1:
+            last_check = time.monotonic()
+            for key, due, task in agenda.pending():
+                if due <= time.time() and key not in alerts:
+                    alerts.add(key)
+                    show()
+                    root.bell()
+                    log("Reminder  /  "+task,True)
+                    messagebox.showinfo("Bablu • Reminder",task,parent=root)
+                    agenda.dismiss(key)
+                    alerts.discard(key)
+    except Exception as e:
+        show()
+        log(e)
+
+
+if __name__ == "__main__":
+    os.chdir(Path(__file__).parent)
+    home = Path(os.environ["LOCALAPPDATA"])/"MrBablu"
+    home.mkdir(exist_ok=True)
+    agenda = Agenda(home/"agenda.sqlite")
+    root = tk.Tk()
+    root.title("MR. BABLU")
+    rect = wintypes.RECT()
+    user.SystemParametersInfoW(48,0,ctypes.byref(rect),0)
+    root.geometry(f"408x380+{max(0,rect.right-438)}+{max(0,rect.bottom-430)}")
+    root.attributes("-topmost",True)
+    bg = "#111629"
+    root.configure(bg=bg,padx=16,pady=12)
+    root.protocol("WM_DELETE_WINDOW",hide)
+    status = tk.StringVar(value="Microphone off")
+    audio = tk.BooleanVar(value=True)
+    tk.Label(root,text="BABLU    /    LOCAL COPILOT",fg="#73ead4",bg=bg,font=("Segoe UI",13,"bold")).pack(anchor="w")
+    tk.Label(root,textvariable=status,fg="white",bg=bg).pack(anchor="w",pady=4)
+    bar = tk.Frame(root,bg=bg)
+    bar.pack(side="bottom",fill="x",pady=6)
+    def button(label,fn):
+        b = tk.Button(bar,text=label,command=fn,bg="#293451",fg="white",relief="flat")
+        b.pack(side="left",padx=2)
+        return b
+    mic_button = button("Start mic",toggle_mic)
+    camera_button = button("Camera off",toggle_camera)
+    button("Hide",hide)
+    button("Quit",root.destroy)
+    tk.Checkbutton(bar,text="Speak",variable=audio,bg=bg,fg="white",selectcolor=bg).pack(side="left")
+    line = tk.Frame(root,bg=bg)
+    line.pack(side="bottom",fill="x",pady=6)
+    entry = tk.Entry(line,font=("Segoe UI",12),relief="flat")
+    entry.pack(side="left",fill="both",expand=True)
+    def submit(*_):
+        send("command",entry.get())
+        entry.delete(0,"end")
+    entry.bind("<Return>",submit)
+    tk.Button(line,text=" Send ",command=submit,bg="#73ead4",relief="flat").pack(side="right")
+    output = scrolledtext.ScrolledText(root,bg="#1d2540",fg="#edf3ff",font=("Segoe UI",11),wrap="word",relief="flat",padx=10,pady=10)
+    output.pack(fill="both",expand=True)
+    log("Ctrl + Alt + B  /  Bring me back\n\nTry “Open YouTube”, “Type hello”, “Fix my code” or “Remind me at 3 PM to study”.")
+    last_check = deadline = 0
+    if "--text" not in sys.argv:
+        toggle_mic()
+    if "--smoke" in sys.argv:
+        root.after(600,root.destroy)
+    poll()
+    root.mainloop()
