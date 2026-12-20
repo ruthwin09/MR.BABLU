@@ -3,7 +3,7 @@ import unittest
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 import bablu
 from panel import Panel
 from companion import Native
@@ -13,13 +13,17 @@ class PanelTest(unittest.TestCase):
     def test_pet_prompt_and_settings(self):
         with tempfile.TemporaryDirectory() as d:
             root = tk.Tk()
-            self.addCleanup(root.destroy)
+            def cleanup():
+                for timer in root.tk.call("after","info"):
+                    root.tk.call("after","cancel",timer)
+                root.destroy()
+            self.addCleanup(cleanup)
             rect = SimpleNamespace(right=820,bottom=600)
             path = Path(d)/"settings.json"
             status = tk.StringVar(value="Test")
             ui = Panel(root,rect,path,lambda t:bablu.dispatch("typed",t),lambda *_:None,status)
             ui.save("speak",False)
-            with patch.multiple(bablu,create=True,root=root,voice_only=True,panel=ui,status=status):
+            with patch.multiple(bablu,create=True,root=root,voice_only=True,panel=ui,status=status,pet=Mock()):
                 pet = Native(root,rect,bablu.dispatch,SimpleNamespace(state="idle"))
                 root.update()
                 self.assertFalse(root.winfo_viewable())
@@ -30,6 +34,7 @@ class PanelTest(unittest.TestCase):
                 ui.entry.event_generate("<Return>")
                 root.update()
                 self.assertIn("You  /  What time is it",ui.history.get("1.0","end"))
+                self.assertIn("It is ",ui.history.get("1.0","end"))
                 ui.switch.invoke()
                 root.update()
                 self.assertTrue(ui.settings.winfo_viewable())
@@ -49,3 +54,4 @@ class PanelTest(unittest.TestCase):
                 fresh = Panel(root,rect,path,None,None,status)
                 self.assertEqual(fresh.options["delay"],26)
                 self.assertFalse(fresh.options["speak"])
+
