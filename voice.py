@@ -1,0 +1,100 @@
+import os
+import re
+import queue
+import threading
+from collections import deque
+
+speaking = threading.Event()
+lock = threading.Lock()
+pipeline = None
+
+
+def wake(text):
+    return re.search(r"\b(?:hey|hi|hay|he)[ ,\-]+(?:bablu|babloo|bublu|babloo|babu|bubble|bab lu)\b[ ,.!?]*", text, re.I)
+
+
+def listen(send, stop, armed):
+    try:
+        import numpy as np
+        import sounddevice as sd
+        from faster_whisper import WhisperModel
+        small = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=4)
+        large = None
+        send("status", "Ready • Say Hey Bablu")
+        recent = deque(maxlen=4)
+        frames = []
+        quiet = 0
+        with sd.InputStream(samplerate=16000, channels=1, dtype="float32", blocksize=1600) as mic:
+            while not stop.is_set():
+                block = mic.read(1600)[0][:, 0].copy()
+                if speaking.is_set():
+                    frames.clear()
+                    recent.clear()
+                    continue
+                loud = np.sqrt(np.mean(block**2)) > float(os.getenv("BABLU_RMS", "0.012"))
+                if not frames:
+                    recent.append(block)
+                    if loud:
+                        frames.extend(recent)
+                        recent.clear()
+                        quiet = 0
+                    continue
+                frames.append(block)
+                quiet = 0 if loud else quiet+1
+                if quiet < (8 if armed.is_set() else 4) and len(frames) < 180:
+                    continue
+                audio = np.concatenate(frames)
+                frames.clear()
+                active = armed.is_set()
+                if active and os.getenv("BABLU_ASR") == "turbo":
+                    if large is None:
+                        large = WhisperModel("large-v3-turbo", device="cpu", compute_type="int8")
+                    model = large
+                else:
+                    model = small
+                segments, _ = model.transcribe(audio, beam_size=1, language=None if active else "en",
+                                               condition_on_previous_text=False, vad_filter=True)
+                text = "".join(s.text for s in segments).strip()
+                if stop.is_set() or not text:
+                    continue
+                hit = wake(text)
+                if hit:
+                    armed.set()
+                    send("wake", "")
+                    text = text[hit.end():].strip()
+                if armed.is_set() and text and (hit or active):
+                    armed.clear()
+                    send("command", text)
+    except Exception as exc:
+        send("offline", str(exc))
+
+
+def speak(text):
+    global pipeline
+    import subprocess
+    with lock:
+        speaking.set()
+        try:
+            engine = os.getenv("BABLU_TTS", "windows")
+            if engine == "piper":
+                import tempfile
+                import winsound
+                import sys
+                with tempfile.TemporaryDirectory() as folder:
+                    path = os.path.join(folder, "speech.wav")
+                    subprocess.run([sys.executable, "-m", "piper", "-m", os.environ["PIPER_MODEL"],
+                                    "-f", path], input=text.encode(), check=True, creationflags=0x08000000)
+                    winsound.PlaySound(path, winsound.SND_FILENAME)
+            elif engine == "kokoro":
+                import sounddevice as sd
+                from kokoro import KPipeline
+                if pipeline is None:
+                    pipeline = KPipeline(lang_code="a")
+                for _, _, samples in pipeline(text, voice="af_heart"):
+                    sd.play(samples.numpy(), 24000, blocking=True)
+            else:
+                script = "Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak($env:BABLU_MESSAGE)"
+                subprocess.run(["powershell.exe","-NoProfile","-Command",script],
+                               env=dict(os.environ, BABLU_MESSAGE=text), creationflags=0x08000000, check=True)
+        finally:
+            speaking.clear()
