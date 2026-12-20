@@ -41,3 +41,11 @@ Run setup again with the switches you need. Set environment variables in the sam
 - Audio and camera frames are processed in memory. Prompts, selected code and approved screen captures go to local Ollama. Browser searches go online. Reminders and backups are plain text or unencrypted local data. Check generated code before applying.
 
 Run **python -m unittest -v** and **python bablu.py --text --smoke** for offline checks. Real model inference, audio, camera and cross-application typing require testing on your hardware.
+
+## Animated taskbar companion
+
+The seated 96 × 108 pug uses the SVG and Blender curves from [BABLU-model](https://github.com/ruthwin09/BABLU-model/tree/main/bubblu). Close the separate standalone pet before launching to avoid duplicates. No Blender installation is needed. Click the pet to open the panel, or right-click for Wake, Hide, Sleep and Quit. Say “go to sleep” for closed eyes. Sleep hides the panel but leaves wake detection enabled. Stop mic turns off the listener.
+
+The pet listens on wake, thinks during AI requests, uses a laptop during file repairs or paste countdowns, speaks during audio playback, and shows a heart for reminders. Speech takes priority over other animations. The heart indicates a reaction, not confirmation that a code change was applied.
+
+The app looks for Electron in the local node_modules or D:\BABLU-model\bubblu\node_modules. The bundled native renderer uses PyMuPDF with simplified colors when Electron is unavailable. To force native mode set $env:BABLU_NATIVE='1' in PowerShell. For a typed preview install pymupdf in the same Python environment first.
