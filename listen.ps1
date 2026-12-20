@@ -17,8 +17,16 @@ $result=Wait-Result $r.CompileConstraintsAsync() ([Windows.Media.SpeechRecogniti
 if ($result.Status -ne 'Success') { throw 'Speech grammar unavailable' }
 [Console]::WriteLine('ready')
 try {
+$failures=0
 while ($true) {
 $answer=Wait-Result $r.RecognizeAsync() ([Windows.Media.SpeechRecognition.SpeechRecognitionResult,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime])
+if ($answer.Status.ToString() -in @('Unknown','AudioQualityFailure','UserCanceled')) {
+    $failures++
+    if ($failures -ge 3) { throw 'Resetting Windows audio session' }
+    Start-Sleep -Milliseconds 250
+    continue
+}
+$failures=0
 if ($answer.Status -eq 'Success' -and $answer.Text -match '^hey (bablu|babloo|bub lu|bab loo|bob loo|bub loo|bab lu|bob lu|bubble)$' -and $answer.Confidence.ToString() -ne 'Rejected') {
     [Console]::WriteLine('hey bablu')
 } elseif ($answer.Status -eq 'Success' -and $answer.Text -and $answer.Confidence.ToString() -in @('High','Medium')) {
