@@ -10,6 +10,7 @@ $commands=[string[]]@('hey bablu','hey babloo','hey bub lu','hey bab loo','open 
 $commands += @('what is your name','what''s your name','who are you','tell me your name','hello','hi','how are you','what can you do','are you working','what is the capital of India','what is artificial intelligence','are you listening','which model are you using')
 $commands += @('stop listening','stop listening bablu','pause listening','stop','sleep','hide bablu','hide','take a nap','exit bablu')
 $commands += @('show ufo','test ufo','ufo demo')
+$commands += @('vision status','click the search box','click the address bar','drag the slider to the right')
 $commands += @('open chrome browser','open google chrome browser','open the browser','open the chrome browser','launch chrome','launch google chrome','start chrome','open up chrome','please open chrome','can you open chrome','could you open chrome','open chrome please','open chrome for me','open google chrome for me','open youtube please','launch youtube','start youtube','open a browser')
 $commands += [string[]]@($commands[4..($commands.Length-1)] | ForEach-Object { "hey bablu $_" })
 $commands += @('hey bob loo','hey bub loo','hey bab lu','hey bob lu','hey bubble')

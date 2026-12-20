@@ -35,6 +35,7 @@ fallback = False
 panel = None
 bubble = None
 scout = None
+visual_task = None
 focus_request = None
 typed = job_typed = False
 hotkey_down = False
@@ -324,7 +325,7 @@ def paste(text):
 
 
 def command(text):
-    global paste_timer, review_box, focus_request
+    global paste_timer, review_box, focus_request, visual_task
     if not continuous():
         armed.clear()
     text = text.strip()
@@ -336,6 +337,15 @@ def command(text):
         bubble.hide()
     log("You  /  "+text)
     clean = handsfree.normalize_command(text)
+    if visual_task and visual_task.token is not None:
+        if clean in ("cancel","stop","stop listening","go to sleep","quit bablu"):
+            visual_task.cancel()
+            if clean=="cancel":
+                log("Visual action cancelled.")
+                return
+        else:
+            log("Finish the current preview or say cancel.")
+            return
     question = re.sub(r"^(?:hey bablu|bablu|chat)[, ]+", "",clean.replace("’","'"))
     if question == "cancel" and focus_request is not None:
         focus_request = None
@@ -367,6 +377,26 @@ def command(text):
         log("Finding your focused text box. Wait or say cancel.",True)
         return
     if not approval.action and not review_box and not paste_timer:
+        if voice_only and clean=="vision status":
+            import visual
+            worker(visual.status,result="vision_status")
+            return
+        match = re.fullmatch(r"(?:(showui|tars) )?(click|drag) (.+)",clean)
+        if voice_only and match and scout:
+            if scout.active or busy:
+                log("Wait for the current task to finish.")
+                return
+            from visual_task import VisualTask
+            provider,kind,instruction = match.groups()
+            provider = provider or ("tars" if kind=="drag" else "showui")
+            def launch(point,perform):
+                run_scout(scout.near(point),perform,lambda _:log("Mouse action completed."),log)
+            visual_task = VisualTask(root,launch,log)
+            root.withdraw()
+            visual_task.start(provider,kind,instruction)
+            if bubble:
+                root.after(2500,bubble.hide)
+            return
         if question in ("show ufo","test ufo","ufo demo"):
             if not scout or not scout.enabled:
                 log("Enable the animated UFO helper in Settings first.",True)
@@ -568,6 +598,8 @@ def handle(event, data):
         trace("command received")
         command(data)
         trace("command dispatched")
+    elif event == "vision_status":
+        log(data)
     elif event == "focus_target":
         token,value,field,error,confirm = data
         if token is not focus_request:

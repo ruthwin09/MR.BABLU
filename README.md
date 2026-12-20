@@ -106,3 +106,16 @@ The silver Scout docks beside BABLU and flies along a smooth curved path when a 
 - Disable **Show animated UFO helper** in BABLU Settings to keep the actions without the flight animation.
 
 The helper is click-through and does not click arbitrary screen positions. It uses native caret geometry and Windows UI Automation edit-field metadata, not the contents of a document. If a program does not expose an editable field, click an accessible text field or use a supported editor.
+
+### Local visual actions
+
+These optional integrations require separate OpenAI-compatible vision servers with image input. BABLU does not download weights or configure quantization. The serving runtime must support the checkpoint, image processor and chat template. Check the model source and license before installation.
+
+| Default command | Loopback port | Required served alias | Expected output |
+| --- | --- | --- | --- |
+| click the search box | 8091 | showui-2b | JSON [x,y] in 0–1 |
+| drag the slider to the right | 8092 | ui-tars-2b-sft | drag(start_box='(x,y)', end_box='(x,y)') in 0–1000 |
+
+Use a compatible 4-bit ShowUI deployment and a UI-TARS Q4_K_M GGUF deployment with a matching vision projector if available. Exact checkpoint availability, format compatibility and memory requirements have not been verified. Both servers must expose GET /v1/models and POST /v1/chat/completions. Run python visual.py or ask for “vision status” to check aliases. This checks connectivity only.
+
+Type a command in the panel, optionally prefixed by “showui” or “tars”. Focus the intended window within three seconds. Each request sends a primary-screen image, resized to fit 1280 × 720, to the selected local server. Close sensitive content first. Server logging depends on your setup. Check the marked preview before approving. Escape cancels. A drag follows a straight line between endpoints. Scout hovers near the start. Only one action runs per approval. Some apps and display scaling configurations may prevent targeting. Free-form spoken commands require Whisper.
