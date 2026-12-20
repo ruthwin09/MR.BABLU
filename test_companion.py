@@ -35,8 +35,12 @@ class PetTests(unittest.TestCase):
 
     def test_clips(self):
         clips = json.loads(Path("motion.js").read_text().split("=",1)[1].strip().rstrip(";"))
-        self.assertEqual(set(clips),set("idle sleeping listening speaking happy thinking working".split()))
+        self.assertEqual(set(clips),set("idle sleeping listening speaking happy thinking working scout_outbound scout_working scout_returning".split()))
         for duration, frames in clips.values():
             self.assertGreater(duration,0)
             self.assertEqual(len(frames),61)
             self.assertTrue(all(len(frame)==5 for frame in frames))
+        for name in ("scout_outbound","scout_working","scout_returning"):
+            frames=clips[name][1]
+            self.assertEqual(frames[0],frames[-1])
+            self.assertGreater(len({tuple(frame) for frame in frames}),10)

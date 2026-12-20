@@ -367,6 +367,16 @@ def command(text):
         log("Finding your focused text box. Wait or say cancel.",True)
         return
     if not approval.action and not review_box and not paste_timer:
+        if question in ("show ufo","test ufo","ufo demo"):
+            if not scout or not scout.enabled:
+                log("Enable the animated UFO helper in Settings first.",True)
+                return
+            point = scout.clamp((scout.rect.right*.45,scout.rect.bottom*.42))
+            def demo_finished(_):
+                pet.react("happy",1.4)
+                log("UFO is ready.",True)
+            run_scout(point,lambda cancelled:None,demo_finished,lambda reason:log(reason,True))
+            return
         if question in ("who are you","what is your name","whats your name","what's your name",
                         "tell me your name","your name","name","may i know your name","what should i call you"):
             pet.react("happy",2)
@@ -618,7 +628,7 @@ def handle(event, data):
 def poll():
     global last_check, hotkey_down
     root.after(100,poll)
-    activity = "working" if scout and scout.active else busy
+    activity = "scout_"+scout.state if scout and scout.active else busy
     pet.tick(armed.is_set() and not activity,voice.speaking.is_set(),activity)
     pressed = bool(user.GetAsyncKeyState(0x42) & 0x8000 and user.GetAsyncKeyState(0x11) & 0x8000 and user.GetAsyncKeyState(0x12) & 0x8000)
     if pressed and not hotkey_down:

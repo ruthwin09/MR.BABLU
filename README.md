@@ -94,3 +94,15 @@ Run **python check_models.py** in the same Python environment after setup. It te
 ### Continuous listening and browser troubleshooting
 
 Restart with Start-Bablu.cmd after an update. Chrome is launched via the Windows shell using the installed executable or registered App Path, with direct process startup as a fallback. If the Windows speech fallback is active, its command vocabulary is limited to listen.ps1; install the configured Whisper speech packages for open-ended voice input. Typed prompts remain available.
+
+### Blender Scout UFO
+
+The silver Scout docks beside BABLU and flies along a smooth curved path when a desktop action runs. Its original editable Blender model and eight transparent rendered frames are in `assets/ufo`. BABLU's coordinated departure, working, and return poses are baked from Blender keyframes by `build_pet_mission_motion.py`. Blender is not needed when running BABLU.
+
+- Say **Hey Bablu**, then **show UFO** to see a safe demonstration without opening anything.
+- Click inside a text box in an application, say **type hello world**, then say **confirm**. Scout flies beside the focused caret or accessible edit field, types, and returns. Keep the same field focused until it finishes; a missing or changed field aborts the action. Password and read-only fields are not supported.
+- Say **open Chrome** or **open Notepad**. Scout flies near the taskbar, invokes the Windows launch, and returns. Web searches also use this flight.
+- Say **cancel** while Scout is travelling to prevent the action; during typing it stops before the next character where possible. Actions already completed cannot be undone.
+- Disable **Show animated UFO helper** in BABLU Settings to keep the actions without the flight animation.
+
+The helper is click-through and does not click arbitrary screen positions. It uses native caret geometry and Windows UI Automation edit-field metadata, not the contents of a document. If a program does not expose an editable field, click an accessible text field or use a supported editor.
