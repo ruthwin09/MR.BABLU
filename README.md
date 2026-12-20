@@ -1,6 +1,6 @@
 # MR. BABLU
 
-Only the animated pug appears by default. Click Bablu to open the prompt panel. Press Enter to send a command or Escape to hide it. Settings controls the microphone, spoken replies, wake beep, listening duration and automatic dismissal. Preferences are saved in %LOCALAPPDATA%\MrBablu\settings.json. The conversation is kept in memory until cleared or closed. Turning off the microphone keeps typed commands available. Voice wake leaves the panel hidden. Say **Hey Bablu**, wait for the listening pose, then say **open YouTube**. Say **quit Bablu** after waking to stop the app and microphone. Sleep leaves wake detection active. No speaker authentication is performed.
+Only the animated pug appears by default. Click Bablu to open the prompt panel. Press Enter to send a command or Escape to hide it. Settings controls the microphone, spoken and text replies, continuous listening, wake beep, single-command timeout and automatic dismissal. Preferences are saved in %LOCALAPPDATA%\MrBablu\settings.json. The conversation is kept in memory until cleared or closed. Turning off the microphone keeps typed commands available. Voice wake leaves the panel hidden. Say **Hey Bablu** once, wait for the listening pose, and speak commands such as **what is your name**, **open Chrome**, and **what time is it**. Continuous listening is enabled by default and stays active until you say **stop listening**, **go to sleep**, or disable the microphone. Say **quit Bablu** to stop the app and microphone. Sleep leaves wake detection active. Disable continuous listening in Settings for single-command mode. No speaker authentication is performed.
 
 ### Built-in Windows voice mode
 
@@ -27,7 +27,7 @@ Setup requires internet and several GB of free storage. Without Ollama, omit -AI
 
 ## Try it
 
-Allow desktop microphone access in Windows settings. Wait for Ready. Say **Hey Bablu**, pause for the panel, then speak. Ctrl+Alt+B also opens it. In optional text mode, closing the panel hides it. Quit ends reminders and listening. Start Bablu again after reboot. Only run one copy.
+Allow desktop microphone access in Windows settings. Wait for Ready. Say **Hey Bablu**, pause for the listening pose, then speak. Follow-up commands do not require another wake phrase. Ctrl+Alt+B also opens it. In optional text mode, closing the panel hides it. Quit ends reminders and listening. Start Bablu again after reboot. Only run one copy.
 
 | Command | Result |
 | --- | --- |
@@ -90,3 +90,7 @@ Try **pythonw bablu.py --standby** for a hidden start. Say “Hey Bablu” or us
 Open YouTube and Open Google work with the built-in Windows grammar. Type “search Google for Python examples” or “search YouTube for piano lessons” for custom searches. Speaking arbitrary search terms needs Whisper. Only explicit searches send queries to the selected search site. Loading a page requires a working internet connection. Chat and AI tasks use local models.
 
 Run **python check_models.py** in the same Python environment after setup. It tests installed Ollama models individually and unloads them after each check, so run it when no one else is using Ollama. For an existing cached Qwen2.5 Instruct checkpoint the optional local fallback needs torch and transformers in that environment. The 0.5B model is preferred for speed. This chat fallback does not provide vision or edit files.
+
+### Continuous listening and browser troubleshooting
+
+Restart with Start-Bablu.cmd after an update. Chrome is launched via the Windows shell using the installed executable or registered App Path, with direct process startup as a fallback. If the Windows speech fallback is active, its command vocabulary is limited to listen.ps1; install the configured Whisper speech packages for open-ended voice input. Typed prompts remain available.
