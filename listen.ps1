@@ -13,8 +13,15 @@ $commands += @('what day is it','what is the date','open youtube in chrome','ope
 $commands += @('show ufo','test ufo','ufo demo')
 $commands += @('speech status','microphone status','vision status','click the search box','click the address bar','drag the slider to the right')
 $commands += @('open chrome browser','open google chrome browser','open the browser','open the chrome browser','launch chrome','launch google chrome','start chrome','open up chrome','please open chrome','can you open chrome','could you open chrome','open chrome please','open chrome for me','open google chrome for me','open youtube please','launch youtube','start youtube','open a browser')
+$commands += @('tell me the time','what is the time','what''s the time','tell me your name','what should I call you','what is today''s date')
+foreach ($app in 'chrome','google chrome','youtube','gmail','google','github','notepad','calculator','paint') {
+    foreach ($prefix in 'please open','can you open','could you open','launch','start','open up','can you please open') {
+        $commands += "$prefix $app"
+    }
+}
 $commands += [string[]]@($commands[4..($commands.Length-1)] | ForEach-Object { "hey bablu $_" })
 $commands += @('hey bob loo','hey bub loo','hey bab lu','hey bob lu','hey bubble')
+$commands = [string[]]($commands | Select-Object -Unique)
 $c=[Windows.Media.SpeechRecognition.SpeechRecognitionListConstraint,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime]::new([string[]]$commands)
 $interface=[Windows.Media.SpeechRecognition.ISpeechRecognitionConstraint,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime]
 $list=[System.Collections.Generic.ICollection[object]].GetGenericTypeDefinition().MakeGenericType($interface)
@@ -27,6 +34,7 @@ $failures=0
 while ($true) {
 $answer=Wait-Result $r.RecognizeAsync() ([Windows.Media.SpeechRecognition.SpeechRecognitionResult,Windows.Media.SpeechRecognition,ContentType=WindowsRuntime])
 if ($answer.Status.ToString() -in @('Unknown','AudioQualityFailure','UserCanceled')) {
+    if ($answer.Status.ToString() -eq 'AudioQualityFailure') { [Console]::WriteLine('unclear') }
     $failures++
     if ($failures -ge 3) { throw 'Resetting Windows audio session' }
     Start-Sleep -Milliseconds 250
@@ -37,6 +45,8 @@ if ($answer.Status -eq 'Success' -and $answer.Text -match '^hey (bablu|babloo|bu
     [Console]::WriteLine('hey bablu')
 } elseif ($answer.Status -eq 'Success' -and $answer.Text -and $answer.Confidence.ToString() -in @('High','Medium')) {
     [Console]::WriteLine($answer.Text)
+} elseif ($answer.Status -eq 'Success') {
+    [Console]::WriteLine('unclear')
 } elseif ($answer.Status.ToString() -notin @('Success','TimeoutExceeded','UserCanceled')) {
     throw "Speech recognition stopped: $($answer.Status)"
 }

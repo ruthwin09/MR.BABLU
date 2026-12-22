@@ -77,6 +77,9 @@ def session(send, stop, armed):
                     return
                 if line.strip()=="ready":
                     send("status","Windows speech ready")
+                elif line.strip()=="unclear":
+                    if armed.is_set() and not voice.speech_blocked():
+                        send("unclear","")
                 elif not voice.speech_blocked():
                     receive(line,armed,send)
     except (OSError, subprocess.SubprocessError):

@@ -598,6 +598,10 @@ def handle(event, data):
         status.set(listening_status() if armed.is_set() and ("ready" in data.lower()) else data)
         if voice_only and sys.stdout:
             print(data,flush=True)
+    elif event == "unclear":
+        if armed.is_set() and not voice.speech_blocked():
+            pet.react("error",1)
+            log("I missed that. Try a short command like Open Chrome.")
     elif event == "offline":
         if voice_only:
             if not fallback:
