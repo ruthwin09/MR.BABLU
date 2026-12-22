@@ -1,6 +1,7 @@
 import os
 import re
 import threading
+import queue
 import time
 from collections import deque
 
@@ -11,7 +12,7 @@ last_spoken = 0.0
 
 
 def speech_blocked():
-    return speaking.is_set() or time.monotonic() - last_spoken < .35
+    return speaking.is_set() or time.monotonic() - last_spoken < .18
 
 
 def wake(text):
@@ -71,20 +72,33 @@ def listen(send, stop, armed):
         recent = deque(maxlen=5)
         frames = []
         quiet = 0
-        with sd.InputStream(samplerate=16000, channels=1, dtype="float32", blocksize=1600) as mic:
+        # PortAudio keeps draining while the CPU transcribes the previous phrase.
+        blocks = queue.Queue(maxsize=120)
+        def capture(samples, count, timing, flags):
+            item = (time.monotonic(), None if speech_blocked() else samples[:,0].copy(),
+                    bool(flags.input_overflow))
+            try:
+                blocks.put_nowait(item)
+            except queue.Full:
+                # Never join fragments across a dropped section.
+                try:
+                    blocks.get_nowait()
+                except queue.Empty:
+                    pass
+                blocks.put_nowait((item[0],None,True))
+        with sd.InputStream(samplerate=16000, channels=1, dtype="float32", blocksize=1600,
+                            callback=capture) as mic:
             send("status", ("Qwen3-ASR-"+mode if qwen is not None else "Whisper")+" ready")
             while not stop.is_set():
-                samples, overflow = mic.read(1600)
-                if overflow:
-                    frames.clear()
-                    recent.clear()
-                    if armed.is_set():
-                        send("unclear","")
+                try:
+                    captured,block,overflow = blocks.get(timeout=.25)
+                except queue.Empty:
                     continue
-                block = samples[:, 0].copy()
-                if speech_blocked():
+                if overflow or block is None or time.monotonic()-captured > 10:
                     frames.clear()
                     recent.clear()
+                    if overflow and armed.is_set():
+                        send("unclear","")
                     continue
                 loud = gate.voiced(float(np.sqrt(np.mean(block**2))),bool(frames))
                 if not frames:
@@ -98,7 +112,8 @@ def listen(send, stop, armed):
                 quiet = 0 if loud else quiet+1
                 if quiet < (9 if armed.is_set() else 7) and len(frames) < 180:
                     continue
-                audio = np.concatenate(frames)
+                # Keep a short tail for final consonants, trim the rest of the pause.
+                audio = np.concatenate(frames[:len(frames)-max(0,quiet-2)])
                 frames.clear()
                 peak = float(np.max(np.abs(audio)))
                 if .001 < peak < .25:
@@ -115,11 +130,14 @@ def listen(send, stop, armed):
                     segments, _ = model.transcribe(audio, beam_size=1, language=None if active else "en",
                                                condition_on_previous_text=False, vad_filter=True)
                     text = "".join(s.text for s in segments).strip()
-                if stop.is_set() or speech_blocked():
+                if stop.is_set():
                     continue
                 if not text:
                     if active:
                         send("unclear","")
+                    continue
+                # A queued utterance must never approve a later spoken prompt.
+                if text.lower().strip(" .!?") == "confirm" and captured <= last_spoken:
                     continue
                 hit = wake(text)
                 if hit:

@@ -446,6 +446,9 @@ def command(text):
     if voice_only:
         clean = handsfree.normalize(clean)
         if approval.action:
+            if clean not in ("confirm","cancel"):
+                log("Please say confirm or cancel for the pending action.")
+                return
             if not approval.resolve(clean):
                 pet.react("cancelled",2)
                 log("Cancelled.",True)
@@ -477,7 +480,7 @@ def command(text):
                 return
             ask_voice("Analyze "+Path(source).name,lambda:job("patch",actions.repair,Path(source),text))
             return
-        if not typed and "screen" in clean and not clean.startswith("remind me"):
+        if not typed and re.search(r"\b(?:read|describe|scan|analyze|analyse|look at|what.s on|what is on) (?:my |the )?screen\b",clean) and not clean.startswith(("search ","remind me ")):
             ask_voice("Capture your primary screen for local analysis",lambda:job("answer",brain.screen,text))
             return
     if review_box or paste_timer:
@@ -539,7 +542,7 @@ def command(text):
             job("patch",actions.repair,Path(file),text)
         else:
             pet.react("cancelled",1.5)
-    elif "screen" in clean:
+    elif re.search(r"\b(?:read|describe|scan|analyze|analyse|look at|what.s on|what is on) (?:my |the )?screen\b",clean):
         if messagebox.askyesno("Screen access","Capture your primary display for local analysis?"):
             hide()
             pet.react("scan",2)
@@ -550,7 +553,11 @@ def command(text):
         kind = clean.split(" ")[0]
         job("answer",brain.ask,"math" if kind=="calculate" else kind,text)
     else:
-        job("plan",brain.plan,text)
+        quick = brain.natural_request(clean)
+        if quick:
+            handle("quick_plan",quick)
+        else:
+            job("plan",brain.plan,text)
 
 
 def dispatch(event, data):
@@ -660,7 +667,7 @@ def handle(event, data):
     elif event == "pasted":
         pet.react("done",2)
         log("Typing finished.")
-    elif event == "plan":
+    elif event in ("plan","quick_plan"):
         action, value = data
         if action == "reply":
             log(value,True)
@@ -697,7 +704,7 @@ def handle(event, data):
 
 def poll():
     global last_check, hotkey_down
-    root.after(100,poll)
+    root.after(50,poll)
     activity = "scout_"+scout.state if scout and scout.active else busy
     pet.tick(armed.is_set() and not activity,voice.speaking.is_set(),activity)
     pressed = bool(user.GetAsyncKeyState(0x42) & 0x8000 and user.GetAsyncKeyState(0x11) & 0x8000 and user.GetAsyncKeyState(0x12) & 0x8000)

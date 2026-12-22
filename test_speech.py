@@ -24,9 +24,16 @@ class SpeechTests(unittest.TestCase):
             ("Hey Bablu, open Chrome.", "What time is it?")]
         stop,armed = threading.Event(),threading.Event()
         driver = MagicMock()
-        mic = driver.InputStream.return_value.__enter__.return_value
-        blocks = iter(([1]+[0]*7)+([1]+[0]*9))
-        mic.read.side_effect = lambda n:(np.full((n,1),next(blocks),dtype=np.float32),False)
+        def stream(**kwargs):
+            for level in [1]+[0]*7+[1]+[0]*9:
+                kwargs["callback"](np.full((1600,1),level,dtype=np.float32),1600,None,
+                                   SimpleNamespace(input_overflow=False))
+            return MagicMock()
+        driver.InputStream.side_effect=stream
+        self.addCleanup(stop.set)
+        timeout=threading.Timer(3,stop.set)
+        timeout.start()
+        self.addCleanup(timeout.cancel)
         events=[]
         def send(key,value):
             events.append((key,value))
@@ -54,3 +61,12 @@ class SpeechTests(unittest.TestCase):
         gate=voice.SpeechGate()
         self.assertFalse(gate.voiced(.015,False))
         self.assertTrue(gate.voiced(.025,False))
+
+    def test_conversational_requests(self):
+        for phrase,expected in [
+            ("Okay, could you please take me to YouTube?", "open youtube"),
+            ("Open Chrome, and look up Java classes", "search chrome for java classes"),
+            ("Open YouTube and search for recurrence relations", "search youtube for recurrence relations"),
+            ("Can you tell me what time it is?", "what time is it"),
+            ("Search for a gift for me", "search for a gift for me")]:
+            self.assertEqual(handsfree.normalize_command(phrase),expected)
