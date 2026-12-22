@@ -9,6 +9,17 @@ import voice
 
 
 class SpeechTests(unittest.TestCase):
+    def test_memory_retry(self):
+        model = Mock()
+        torch = SimpleNamespace(float32="fp32", bfloat16="bf16")
+        model.from_pretrained.side_effect = [RuntimeError("not enough memory"), "loaded"]
+        self.assertEqual(voice.load_cpu_model(model, "cache", torch), "loaded")
+        self.assertEqual([c.kwargs["dtype"] for c in model.from_pretrained.call_args_list],
+                         ["fp32", "bf16"])
+        model.from_pretrained.side_effect = RuntimeError("invalid checkpoint")
+        with self.assertRaisesRegex(RuntimeError, "invalid checkpoint"):
+            voice.load_cpu_model(model, "cache", torch)
+
     def test_commands(self):
         for words,expected in [
             ("Could you please launch Google Chrome browser?", "open chrome"),

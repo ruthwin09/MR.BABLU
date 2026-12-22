@@ -28,13 +28,26 @@ def load_qwen(size="0.6B", download=False):
     import torch
     from qwen_asr import Qwen3ASRModel
     torch.set_num_threads(min(4, os.cpu_count() or 1))
-    return Qwen3ASRModel.from_pretrained(path, dtype=torch.float32, device_map="cpu",
-                                        max_inference_batch_size=1, max_new_tokens=256)
+    return load_cpu_model(Qwen3ASRModel, path, torch)
+
+
+def load_cpu_model(model, path, torch):
+    options = dict(device_map="cpu", max_inference_batch_size=1, max_new_tokens=256)
+    try:
+        return model.from_pretrained(path, dtype=torch.float32, **options)
+    except (RuntimeError, MemoryError) as exc:
+        if not isinstance(exc, MemoryError) and not any(
+                word in str(exc).lower() for word in ("out of memory", "not enough memory", "cannot allocate memory")):
+            raise
+    # Release the failed load before retrying with the checkpoint's native precision.
+    import gc
+    gc.collect()
+    return model.from_pretrained(path, dtype=torch.bfloat16, **options)
 
 
 def transcribe_qwen(model, audio):
     result = model.transcribe(audio=(audio,16000), language=None,
-                              context="Bablu, Scout, Google Chrome, YouTube, GitHub, Gmail, Notepad")
+                              context="Bablu, Scout, Google Chrome, YouTube, GitHub, Gmail, Notepad, Raj Shamani")
     return result[0].text.strip() if result else ""
 
 
