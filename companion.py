@@ -117,7 +117,7 @@ class Native:
         self.label.bind("<Button-3>",lambda e:menu.tk_popup(e.x_root,e.y_root))
         source = Path("pet.html").read_text(encoding="utf8")
         self.svg = source[source.index("<svg"):source.index("</svg>")+6]
-        for key,color in dict(fur="#f8dbac",dark="#614a40",coffee="#884f30",shirt="#99d6da").items():
+        for key,color in dict(fur="#f8dbac",dark="#614a40",coffee="#884f30").items():
             self.svg = self.svg.replace("url(#"+key+")",color)
         self.clips = json.loads(Path("motion.js").read_text().split("=",1)[1].strip().rstrip(";"))
         self.pose = [5,0,1,0,0]

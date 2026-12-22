@@ -21,7 +21,6 @@ body[data-action="thinking"] #dots,body[data-action="listening"] #sound,body[dat
 <linearGradient id="fur" x2=".25" y2="1"><stop stop-color="#fff3d6"/><stop offset=".6" stop-color="#f8dbac"/><stop offset="1" stop-color="#cc9670"/></linearGradient>
 <linearGradient id="dark" x2=".4" y2="1"><stop stop-color="#82685a"/><stop offset="1" stop-color="#392b29"/></linearGradient>
 <linearGradient id="coffee" x2="0" y2="1"><stop stop-color="#261914"/><stop offset="1" stop-color="#af633a"/></linearGradient>
-<pattern id="shirt" width="200" height="32" patternUnits="userSpaceOnUse" patternTransform="rotate(-5)"><rect width="200" height="32" fill="#fff9e9"/><path d="M0 3H200" stroke="#92ced2" stroke-width="6"/><path d="M0 14H200" stroke="#ffcf6d" stroke-width="6"/><path d="M0 25H200" stroke="#819dbd" stroke-width="6"/></pattern>
 <g id="leg"><path fill="url(#fur)" d="M44 195L47 229C22 245 40 257 67 251Q78 249 73 232L77 197Z"/><path d="M47 251Q45 244 51 240M59 252Q57 245 62 242" fill="none" stroke-width="2"/></g>
 <g id="side">
 <path fill="url(#dark)" d="M65 53Q53 26 20 48C4 57 15 79 5 96Q4 110 23 101Q43 88 65 53Z"/>
@@ -37,9 +36,20 @@ body[data-action="thinking"] #dots,body[data-action="listening"] #sound,body[dat
 <g id="pet" stroke="#392721" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
 <path fill="url(#fur)" d="M60 176Q14 214 40 237Q68 249 143 243Q206 245 177 191Q160 156 60 176"/>
 <use href="#leg"/><use href="#leg" transform="translate(200 0) scale(-1 1)"/>
-<path fill="url(#shirt)" d="M55 137Q35 152 31 198Q45 211 73 207Q101 226 128 207Q155 212 170 198Q166 153 144 136Z"/>
-<path fill="none" stroke-width="3" d="M73 207L61 180M128 207L139 180"/>
-<path fill="#88bdc6" d="M42 153Q102 202 158 153L151 143H49Z"/>
+<g id="suit" stroke="#151d30">
+  <path fill="#243653" d="M55 137Q35 152 31 198Q45 211 73 207Q101 226 128 207Q155 212 170 198Q166 153 144 136Z"/>
+  <path fill="#fffaf1" stroke-width="2" d="M61 151L100 205L139 151Z"/>
+  <path fill="#465f84" stroke-width="2.5" d="M65 148L100 205L58 180L68 175L48 167ZM135 148L100 205L142 180L132 175L152 167Z"/>
+  <path fill="none" stroke-width="3" d="M73 207L65 190M128 207L135 190M100 205V215"/>
+  <path fill="#fffaf1" stroke-width="1.5" d="M137 193L144 185L148 189L154 185L155 192Z"/>
+  <path stroke="#6380a4" stroke-width="3" d="M137 194L157 192"/>
+  <circle cx="100" cy="210" r="3.5" fill="#f6c263" stroke-width="1.5"/>
+  <g stroke="#641f32" stroke-width="2.5">
+    <path fill="#d9344a" d="M100 178Q74 161 77 178Q73 197 100 183Q127 197 123 178Q126 161 100 178Z"/>
+    <path fill="none" d="M88 178L97 181L88 183M112 178L103 181L112 183"/>
+    <rect x="94" y="174" width="12" height="13" rx="4" fill="#fa5661"/>
+  </g>
+</g>
 <g id="head">
 <path fill="url(#fur)" d="M26 96Q20 39 84 35L78 30Q94 30 101 36Q164 30 174 90C196 146 151 171 101 170Q15 168 26 96Z"/>
 <use href="#side"/><use href="#side" transform="translate(200 0) scale(-1 1)"/>
