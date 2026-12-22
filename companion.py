@@ -52,7 +52,7 @@ class Companion:
             key = line.strip()
             if key.startswith("pose:"):
                 self.ready = True
-            if key in ("panel","wake","quit","sleep","hide"):
+            if key in ("panel","wake","restart","quit","sleep","hide"):
                 self.send("pet",key)
         self.send("pet","fallback")
 
@@ -112,7 +112,7 @@ class Native:
         self.label.pack(fill="both",expand=True)
         self.label.bind("<Button-1>",lambda e:send("pet","panel"))
         menu = tk.Menu(self.win,tearoff=False)
-        for name in ("Wake","Hide","Sleep","Quit"):
+        for name in ("Wake","Hide","Sleep","Restart","Quit"):
             menu.add_command(label=name,command=lambda n=name:send("pet",n.lower()))
         self.label.bind("<Button-3>",lambda e:menu.tk_popup(e.x_root,e.y_root))
         source = Path("pet.html").read_text(encoding="utf8")

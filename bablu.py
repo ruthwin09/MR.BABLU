@@ -607,6 +607,8 @@ def handle(event, data):
                 panel.open()
             else:
                 show()
+        elif data == "restart" and voice_only:
+            request_restart()
         elif data == "quit":
             root.destroy()
         elif data == "wake":
@@ -727,6 +729,17 @@ def handle(event, data):
         log(data,event=="answer")
 
 
+restarting = False
+
+
+def request_restart():
+    global restarting
+    if restarting:
+        return
+    restarting = True
+    root.quit()
+
+
 def poll():
     global last_check, hotkey_down
     root.after(50,poll)
@@ -739,6 +752,8 @@ def poll():
     try:
         while not events.empty():
             dispatch(*events.get_nowait())
+            if restarting:
+                return
         if approval.action and time.monotonic()>approval.deadline:
             approval.resolve("cancel")
             pet.react("cancelled",1)
@@ -796,6 +811,8 @@ if __name__ == "__main__":
         scout = Scout(root,rect,enabled=panel.options["scout"],visible=not standby)
         last_check = deadline = 0
         mic = threading.Event()
+        import restart_tray
+        tray = restart_tray.RestartIcon(root, lambda: send("pet", "restart"))
         if "--smoke" in sys.argv:
             root.update()
             if standby:
@@ -816,6 +833,9 @@ if __name__ == "__main__":
             mic.set()
             scout.close()
             pet.close()
+        if restarting:
+            root.destroy()
+            restart_tray.relaunch(__file__, sys.argv[1:])
         sys.exit()
     bg = "#111629"
     root.configure(bg=bg,padx=16,pady=12)

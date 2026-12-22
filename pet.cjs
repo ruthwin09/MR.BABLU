@@ -33,7 +33,7 @@ app.whenReady().then(()=>{
     if(details.message==='bablu:wake')console.log('panel');
   });
   win.webContents.on('context-menu',()=>Menu.buildFromTemplate(
-    ['Wake','Hide','Sleep','Quit'].map(label=>({label,click:()=>console.log(label.toLowerCase())}))
+    ['Wake','Hide','Sleep','Restart','Quit'].map(label=>({label,click:()=>console.log(label.toLowerCase())}))
   ).popup({window:win}));
   win.webContents.once('did-finish-load',()=>{
     ready=true;

@@ -23,6 +23,12 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\setup.ps1
 
 For [Qwen3 speech recognition](#qwen3-asr-06b-speech-setup), close Bablu and run `Install-Qwen-Speech.cmd`. To launch the seated pet automatically, [register the Windows sign-in shortcut](#start-at-windows-sign-in). If you already ran `Install-Bablu.cmd` successfully, it registered the shortcut for you.
 
+## Restart from the taskbar
+
+Click the teal circular arrow **Restart BABLU** near the Windows clock. If Windows hides it, open the **^** menu and drag the icon beside the clock. You can also right-click Bablu and choose **Restart**. Restarting ends the current conversation and any active task. Saved settings and reminders stay in place.
+
+The icon runs with Bablu. After **Quit** or a crash, use `Start-Bablu.cmd` or sign in again if startup is enabled.
+
 ## Controls and privacy
 
 - Click Bablu to open the prompt panel. Press Enter to send or Escape to hide it. Settings include the microphone, text and spoken replies, continuous listening and wake beep.
@@ -85,7 +91,7 @@ Run **python -m unittest -v** and **python bablu.py --text --smoke** for offline
 
 ## Animated taskbar companion
 
-The seated 96 × 108 pug uses the SVG and Blender curves from [BABLU-model](https://github.com/ruthwin09/BABLU-model/tree/main/bubblu). Close the separate standalone pet before launching to avoid duplicates. No Blender installation is needed. Click the pet to enter a prompt, or right-click for Wake, Hide, Sleep and Quit. Sleep hides the panel but leaves wake detection enabled. Quit ends the listener.
+The seated 96 × 108 pug uses the SVG and Blender curves from [BABLU-model](https://github.com/ruthwin09/BABLU-model/tree/main/bubblu). Close the separate standalone pet before launching to avoid duplicates. No Blender installation is needed. Click the pet to enter a prompt, or right-click for Wake, Hide, Sleep, Restart and Quit. Sleep hides the panel but leaves wake detection enabled. Quit ends the listener.
 
 The pet listens on wake and thinks during AI requests. Each command pairs one of seven body poses with a floating symbol. Brief command indicators remain visible during spoken confirmations.
 
