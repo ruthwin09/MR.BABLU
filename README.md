@@ -1,22 +1,47 @@
 # MR. BABLU
 
-Only the animated pug appears by default. Click Bablu to open the prompt panel. Press Enter to send a command or Escape to hide it. Settings controls the microphone, spoken and text replies, continuous listening, wake beep, single-command timeout and automatic dismissal. Preferences are saved in %LOCALAPPDATA%\MrBablu\settings.json. The conversation is kept in memory until cleared or closed. Turning off the microphone keeps typed commands available. Voice wake leaves the panel hidden. Say **Hey Bablu** once, wait for the listening pose, and speak commands such as **what is your name**, **open Chrome**, and **what time is it**. Continuous listening is enabled by default and stays active until you say **stop listening**, **go to sleep**, or disable the microphone. Say **quit Bablu** to stop the app and microphone. Sleep leaves wake detection active. Disable continuous listening in Settings for single-command mode. No speaker authentication is performed.
+Bablu is an animated pug that sits above the Windows taskbar. Say **“Hey Bablu”** to start a conversation, or click him to type a request. He can open Chrome, set reminders, type into a focused field and help review code.
+
+[![Bablu watches Scout type into a notes field with a beam of light](docs/bablu-preview.jpg)](https://github.com/ruthwin09/MR.BABLU/raw/refs/heads/main/docs/bablu-demo.mp4)
+
+**[Watch the demo](https://github.com/ruthwin09/MR.BABLU/raw/refs/heads/main/docs/bablu-demo.mp4)** · 13 seconds · 720p · Silent with captions
+
+This scripted animation uses Bablu’s actual poses and Scout’s Blender renders. It illustrates a typing request in a sample notes field. It does not test live speech recognition.
+
+## Quick start on Windows
+
+1. Install [Python 3.11 x64](https://www.python.org/downloads/windows/) with Tk and the Python launcher. Install Chrome for web commands.
+2. Open PowerShell in the project folder and run the commands below. Setup downloads Whisper for local speech recognition. Allow desktop apps to use your microphone in Windows settings.
+
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\setup.ps1
+.\Start-Bablu.cmd
+~~~
+
+3. Say **“Hey Bablu”**, wait for the listening pose and ask **“What time is it?”** Follow-up requests work without another wake phrase while continuous listening is enabled.
+4. To try the demo, click inside a blank Notepad document. Say **“Type hello world”**, then **“Confirm”** when prompted. Keep the field focused while Scout types. Say **“Cancel”** to stop.
+
+For [Qwen3 speech recognition](#qwen3-asr-06b-speech-setup), close Bablu and run `Install-Qwen-Speech.cmd`. To launch the seated pet automatically, [register the Windows sign-in shortcut](#start-at-windows-sign-in). If you already ran `Install-Bablu.cmd` successfully, it registered the shortcut for you.
+
+## Controls and privacy
+
+- Click Bablu to open the prompt panel. Press Enter to send or Escape to hide it. Settings include the microphone, text and spoken replies, continuous listening and wake beep.
+- Say **“Go to sleep”** to end the conversation. Wake detection stays active. Disable the microphone for typed input only, or say **“Quit Bablu”** to exit. Bablu does not authenticate speakers.
+- Preferences live in `%LOCALAPPDATA%\MrBablu\settings.json`. Conversation history stays in memory until cleared or closed.
 
 ### Built-in Windows voice mode
 
-With Python, Tk and PyMuPDF installed, launch with **pythonw bablu.py**. If Whisper fails to start, Bablu uses an offline Windows English command list. Try these exact phrases after waking.
+With Python, Tk and PyMuPDF installed, launch with **pythonw bablu.py**. If neither Qwen3-ASR nor Whisper is available, Bablu uses an offline Windows English command list. Try these exact phrases after waking.
 
 - Open YouTube, open Google, open Gmail, open GitHub, open Calculator, open Notepad or open Paint
 - What time is it, help, list reminders, go to sleep or quit Bablu
 - Remind me in ten seconds to drink water, remind me in five minutes to study, or remind me at three PM to study
 - Type hello, type hello world, or type thank you. Keep the destination focused and say confirm or cancel when prompted.
-- Read my screen requires a local vision model and spoken confirmation.
+- Read my screen asks for confirmation and can fall back to Windows OCR.
 
 ### Full model setup
 
-Free-form requests require Whisper. AI tasks additionally need the corresponding Ollama model. In voice mode set BABLU_SOURCE to a specific source file for repair requests. Small changes are read aloud before confirmation and larger changes are declined. Reminders are spoken without a pop-up. Use --text only for the legacy diagnostic panel.
-
- Install Python 3.11 x64 with the Python launcher and [Ollama](https://ollama.com/download/windows). Start Ollama, then open PowerShell in this repository.
+For local chat and coding, install and start [Ollama](https://ollama.com/download/windows), then run the following from the project folder with Bablu closed. See [screen reading and source repair](#screen-reading-and-source-repair) for vision setup.
 
 ~~~powershell
 powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\setup.ps1 -AI
@@ -27,18 +52,18 @@ Setup requires internet and several GB of free storage. Without Ollama, omit -AI
 
 ## Try it
 
-Allow desktop microphone access in Windows settings. Wait for Ready. Say **Hey Bablu**, pause for the listening pose, then speak. Follow-up commands do not require another wake phrase. Ctrl+Alt+B also opens it. In optional text mode, closing the panel hides it. Quit ends reminders and listening. Start Bablu again after reboot. Only run one copy.
+Run one copy at a time. Use **Ctrl+Alt+B** to wake Bablu. Some examples below require [optional models](#optional-models).
 
 | Command | Result |
 | --- | --- |
-| Open YouTube | Opens the default browser |
+| Open YouTube | Opens YouTube in Chrome |
 | Open YouTube piano lessons | Searches YouTube |
 | Open Notepad | Also supports Calculator, Paint, Google, Gmail and GitHub |
-| Type Good morning | Review, approve and click your destination within three seconds. Replaces the clipboard. Avoid terminals and sensitive fields. |
+| Type Good morning | Focus the destination first, then confirm the text. Avoid terminals and sensitive fields. |
 | Remind me at 3.00 to study | Chooses the next 3 AM or PM in local time. Check the displayed time. |
 | Remind me in 10 minutes to call home | Stores a one-time reminder under %LOCALAPPDATA%\MrBablu. Overdue alerts appear on resume or next launch. |
 | List reminders | Displays pending alerts |
-| Fix my code, it fails for empty input | Use a UTF-8 source file up to 9 KB. Review the complete diff before applying. A timestamped .bak is saved beside it. Python syntax is checked. Run your own project tests. |
+| Fix my code, it fails for empty input | Use a UTF-8 source file up to 9 KB. Simple Python syntax fixes may be saved automatically. Review other proposed changes in the diff. A timestamped .bak is saved beside it. Python syntax is checked. Run your own project tests. |
 | Explain my screen | Approve a primary display capture for the local vision model |
 | Math 17 times 36 | Uses Phi or Qwen |
 | Chat tell me a joke | Uses the first installed quick chat model |
@@ -60,7 +85,7 @@ Run **python -m unittest -v** and **python bablu.py --text --smoke** for offline
 
 ## Animated taskbar companion
 
-The seated 96 × 108 pug uses the SVG and Blender curves from [BABLU-model](https://github.com/ruthwin09/BABLU-model/tree/main/bubblu). Close the separate standalone pet before launching to avoid duplicates. No Blender installation is needed. Click the pet to enter a prompt, or right-click for Wake, Hide, Sleep and Quit. Say “go to sleep” for closed eyes. Sleep hides the panel but leaves wake detection enabled. Quit ends the listener.
+The seated 96 × 108 pug uses the SVG and Blender curves from [BABLU-model](https://github.com/ruthwin09/BABLU-model/tree/main/bubblu). Close the separate standalone pet before launching to avoid duplicates. No Blender installation is needed. Click the pet to enter a prompt, or right-click for Wake, Hide, Sleep and Quit. Sleep hides the panel but leaves wake detection enabled. Quit ends the listener.
 
 The pet listens on wake and thinks during AI requests. Each command pairs one of seven body poses with a floating symbol. Brief command indicators remain visible during spoken confirmations.
 
@@ -72,12 +97,12 @@ The pet listens on wake and thinks during AI requests. Each command pairs one of
 | Calculate 6 times 12 | Math symbols |
 | Explain my screen | Scan marks after approval |
 | Chat tell me a joke | Speech bubble |
-| Type hello | Clipboard for review, then keyboard during the three-second countdown |
+| Type hello | Clipboard for review, then keyboard during typing |
 | Fix my code | Review, coding laptop, then a proposed change for approval |
 | Remind me at 3 PM to study | Clock when stored, swinging bell when due |
-| Cancel | Gray cross during a pending review or paste countdown |
+| Cancel | Gray cross during a pending review or typing request |
 
-A green check means the repair was saved or the paste shortcut was sent. Bablu cannot confirm whether the destination accepted a paste. A red exclamation indicates an error. Cancel cannot undo a completed action.
+A green check means the repair was saved or the typing action finished. Bablu cannot confirm whether the destination accepted the text. A red exclamation indicates an error. Cancel cannot undo a completed action.
 
 The app looks for Electron in the local node_modules or D:\BABLU-model\bubblu\node_modules. The bundled native renderer uses PyMuPDF with simplified colors when Electron is unavailable. To force native mode set $env:BABLU_NATIVE='1' in PowerShell. For a typed preview install pymupdf in the same Python environment first.
 
@@ -87,13 +112,13 @@ From this folder, run **powershell.exe -NoProfile -File .\startup.ps1** once as 
 
 The startup shortcut runs **pythonw bablu.py --standby** at Windows sign-in. Bablu appears seated with the panel closed. For a hidden start, use **pythonw bablu.py --hidden**. Say “Hey Bablu” or use Ctrl+Alt+B to reveal the pet. “Go to sleep” hides it again. The listener stays on. If microphone access is disabled in Bablu's settings, the pet starts visible so you can re-enable it.
 
-Open YouTube and Open Google work with the built-in Windows grammar. Type “search Google for Python examples” or “search YouTube for piano lessons” for custom searches. Speaking arbitrary search terms needs Whisper. Only explicit searches send queries to the selected search site. Loading a page requires a working internet connection. Chat and AI tasks use local models.
+Open YouTube and Open Google work with the built-in Windows grammar. Type “search Google for Python examples” or “search YouTube for piano lessons” for custom searches. Speaking arbitrary search terms needs Qwen3-ASR or Whisper. Only explicit searches send queries to the selected search site. Loading a page requires a working internet connection. Chat and AI tasks use local models.
 
 Run **python check_models.py** in the same Python environment after setup. It tests installed Ollama models individually and unloads them after each check, so run it when no one else is using Ollama. For an existing cached Qwen2.5 Instruct checkpoint the optional local fallback needs torch and transformers in that environment. The 0.5B model is preferred for speed. This chat fallback does not provide vision or edit files.
 
 ### Continuous listening and browser troubleshooting
 
-Restart with Start-Bablu.cmd after an update. Chrome is launched via the Windows shell using the installed executable or registered App Path, with direct process startup as a fallback. If the Windows speech fallback is active, its command vocabulary is limited to listen.ps1; install the configured Whisper speech packages for open-ended voice input. Typed prompts remain available.
+Restart with Start-Bablu.cmd after an update. Chrome is launched via the Windows shell using the installed executable or registered App Path, with direct process startup as a fallback. If the Windows speech fallback is active, its command vocabulary is limited to listen.ps1; install Qwen3-ASR or Whisper for open-ended voice input. Typed prompts remain available.
 
 ### Blender Scout UFO
 
@@ -118,7 +143,7 @@ These optional integrations require separate OpenAI-compatible vision servers wi
 
 Use a compatible 4-bit ShowUI deployment and a UI-TARS Q4_K_M GGUF deployment with a matching vision projector if available. Exact checkpoint availability, format compatibility and memory requirements have not been verified. Both servers must expose GET /v1/models and POST /v1/chat/completions. Run python visual.py or ask for “vision status” to check aliases. This checks connectivity only.
 
-Type a command in the panel, optionally prefixed by “showui” or “tars”. Focus the intended window within three seconds. Each request sends a primary-screen image, resized to fit 1280 × 720, to the selected local server. Close sensitive content first. Server logging depends on your setup. Check the marked preview before approving. Escape cancels. A drag follows a straight line between endpoints. Scout hovers near the start. Only one action runs per approval. Some apps and display scaling configurations may prevent targeting. Free-form spoken commands require Whisper.
+Type a command in the panel, optionally prefixed by “showui” or “tars”. Focus the intended window within three seconds. Each request sends a primary-screen image, resized to fit 1280 × 720, to the selected local server. Close sensitive content first. Server logging depends on your setup. Check the marked preview before approving. Escape cancels. A drag follows a straight line between endpoints. Scout hovers near the start. Only one action runs per approval. Some apps and display scaling configurations may prevent targeting. Free-form spoken commands require Qwen3-ASR or Whisper.
 
 ### Qwen3-ASR-0.6B speech setup
 
