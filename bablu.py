@@ -664,6 +664,14 @@ def handle(event, data):
         action, value = data
         if action == "reply":
             log(value,True)
+        elif action in ("google","youtube"):
+            prompt = "Search "+action.title()+" for "+value
+            def search():
+                launch_task(action+" "+value,"video" if action=="youtube" else "browse","Searching "+action.title()+" for "+value)
+            if voice_only and not typed:
+                ask_voice(prompt,search)
+            elif messagebox.askyesno("Confirm search",prompt+"?"):
+                search()
         elif action == "math":
             job("answer",brain.ask,"math",value)
         elif action == "remind":

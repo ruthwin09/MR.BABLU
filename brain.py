@@ -1,4 +1,5 @@
 import json
+import re
 import time
 import local_chat
 import base64
@@ -99,17 +100,52 @@ def screen(prompt):
     return ask("screen", prompt, base64.b64encode(buf.getvalue()).decode())
 
 
+def natural_request(command):
+    text = " ".join(command.lower().strip(" .!?").split())
+    text = re.sub(r"^(?:(?:can|could|would) you |please |i (?:need|want) to |i'd like to )+", "", text)
+    if re.fullmatch(r"(?:check|see|read|look at|show me) (?:my )?(?:inbox|e-?mails?|mail)",text):
+        return "open","gmail"
+    if re.fullmatch(r"(?:write|take|jot down|make) (?:a |some )?notes?",text):
+        return "open","notepad"
+    if re.fullmatch(r"(?:i need |bring up |give me )(?:a |the )?calculator",text):
+        return "open","calculator"
+    for pattern,action in [(r"(?:find|show me|look for|watch) (?:some )?(?:videos?|tutorials?) (?:about|on|for) (.+)","youtube"),
+                           (r"(?:look up|find information about|google) (.+)","google")]:
+        match = re.fullmatch(pattern,text)
+        if match:
+            return action,match[1]
+    return None
+
+
 def plan(command):
+    quick = natural_request(command)
+    if quick:
+        return quick
     prompt = ("Return JSON with action and value strings. Allowed actions: open (value one of "
               "chrome, youtube, google, github, gmail, notepad, calculator, paint), type (literal text), "
               "remind (English 'remind me at 3 PM to study' syntax), math (problem), "
               "reply (answer directly). Never claim you took an action. User: ")
     try:
         data = json.loads(ask("plan", prompt+command))
-    except OSError:
-        return "reply", local_chat.reply(command)
-    except RuntimeError:
-        return "reply", ask("chat", command)
+    except (OSError, RuntimeError):
+        if not local_chat.snapshot():
+            return "reply", ask("chat", command)
+        if not re.search(r"\b(?:open|find|look|launch|watch|browse|show|search|need|want|check|visit|take me|bring|play|access)\b",command,re.I):
+            return "reply",local_chat.reply(command)
+        raw = local_chat.interpret(command).strip()
+        try:
+            data = json.loads(raw.removeprefix("json").strip())
+        except ValueError:
+            return "reply",local_chat.reply(command)
+        if not isinstance(data,dict) or data.get("action") not in ("open","google","youtube","reply"):
+            return "reply","Could you say which app or website you want?"
+    if isinstance(data,dict) and data.get("action") in ("google","youtube","open"):
+        value=data.get("value")
+        if not isinstance(value,str) or not value.strip() or len(value)>240 or not value.isprintable():
+            return "reply","What should I open or search for?"
+        if data["action"]=="open" and value.lower().strip() not in ("chrome","gmail","youtube","github","google","calculator","notepad","paint"):
+            return "reply","Which supported app should I open?"
+        return data["action"],value.strip()
     if not isinstance(data, dict) or data.get("action") not in ("open","type","remind","math","reply"):
         raise ValueError("Unknown action. Please rephrase.")
     value = data.get("value")

@@ -124,3 +124,20 @@ class Commands(unittest.TestCase):
         app.log.assert_called_with("Opening YouTube in Chrome.",True)
         app.command("What day is it")
         app.pet.react.assert_called_with("clock",2)
+
+    def test_everyday_requests(self):
+        for words, action in [
+            ("I need to check my emails",("open","gmail")),
+            ("I want to take notes",("open","notepad")),
+            ("Can you find videos on Java inheritance?",("youtube","java inheritance")),
+            ("Look up the weather in Bengaluru",("google","the weather in bengaluru"))]:
+            self.assertEqual(app.brain.plan(words),action)
+
+    @patch("brain.ask",side_effect=ConnectionError)
+    @patch("local_chat.snapshot",return_value=True)
+    @patch("local_chat.interpret")
+    def test_local_proposals(self,model,cache,ask):
+        model.return_value='{"action":"open","value":"gmail"}'
+        self.assertEqual(app.brain.plan("I want my inbox"),("open","gmail"))
+        model.return_value='{"action":"open","value":"cmd.exe"}'
+        self.assertEqual(app.brain.plan("I want my inbox")[0],"reply")

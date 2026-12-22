@@ -19,6 +19,7 @@ foreach ($app in 'chrome','google chrome','youtube','gmail','google','github','n
         $commands += "$prefix $app"
     }
 }
+$commands += @('I need to check my emails','check my inbox','show me my inbox','I want to take notes','I need a calculator','take a note','I need to check my mail','read my mail','can you check my email')
 $commands += [string[]]@($commands[4..($commands.Length-1)] | ForEach-Object { "hey bablu $_" })
 $commands += @('hey bob loo','hey bub loo','hey bab lu','hey bob lu','hey bubble')
 $commands = [string[]]($commands | Select-Object -Unique)
