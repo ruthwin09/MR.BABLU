@@ -6,6 +6,7 @@ import subprocess
 import threading
 import time
 import voice
+import youtube_search
 
 
 def normalize(text):
@@ -17,6 +18,10 @@ def normalize(text):
 def normalize_command(text):
     text = normalize(text.replace("’","'"))
     text = re.sub(r"^(?:(?:(?:hey )?bablu|please|okay|ok|um|uh|(?:can|could|would) you)[, .]+)+", "", text)
+    youtube = youtube_search.request(text)
+    if youtube:
+        topic, play = youtube
+        return ("play first youtube video for " if play else "search youtube for ") + topic
     if not text.startswith(("type ","search ","remind me ")):
         text = re.sub(r"[, ]+(?:please|for me)$", "", text)
     text = re.sub(r"^(?:go to|take me to|bring up|pull up) (google chrome|chrome|youtube|you tube|gmail|github|notepad|calculator|google)$",r"open \1",text)

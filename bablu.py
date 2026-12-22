@@ -15,6 +15,9 @@ from reply_bubble import ReplyBubble
 from companion import Companion
 from scout import Scout
 import desktop_focus
+import youtube_search
+
+youtube_request = None
 import code_assist
 import handsfree
 import actions, brain, hands, voice
@@ -229,11 +232,11 @@ def run_scout(point, perform, finished, failed):
         failed(str(exc))
 
 
-def launch_task(name, reaction, message):
+def launch_task(name, reaction, message, url=None):
     def perform(cancelled):
         if cancelled.is_set():
             raise RuntimeError("Action cancelled.")
-        return actions.launch(name)
+        return actions.open_chrome(url) if url else actions.launch(name)
     def finished(_):
         pet.react(reaction,2.8)
         log(message,True)
@@ -330,7 +333,7 @@ def paste(text):
 
 
 def command(text):
-    global paste_timer, review_box, focus_request, visual_task
+    global paste_timer, review_box, focus_request, visual_task, youtube_request
     if not continuous():
         armed.clear()
     text = text.strip()
@@ -352,6 +355,11 @@ def command(text):
             log("Finish the current preview or say cancel.")
             return
     question = re.sub(r"^(?:hey bablu|bablu|chat)[, ]+", "",clean.replace("’","'"))
+    if youtube_request is not None and question in ("cancel","stop","stop listening","sleep","go to sleep","take a nap"):
+        youtube_request = None
+        if question == "cancel":
+            log("YouTube search cancelled.",True)
+            return
     if question == "cancel" and focus_request is not None:
         focus_request = None
         pet.react("cancelled",2)
@@ -536,6 +544,11 @@ def command(text):
         agenda.add(when, task)
         pet.react("clock",3)
         log(when.strftime("Reminder set for %a %d %b, %I:%M %p — ")+task, True)
+    elif clean.startswith("play first youtube video for "):
+        topic = clean.removeprefix("play first youtube video for ")
+        youtube_request = object()
+        log("Finding the first YouTube video for "+topic)
+        worker(youtube_search.resolve,youtube_request,topic,result="youtube_result")
     elif clean.startswith(("search google for ","search youtube for ","search chrome for ","search for ")):
         query = clean.split(" for ",1)[1].strip()
         if not query:
@@ -584,7 +597,7 @@ def dispatch(event, data):
 
 
 def handle(event, data):
-    global busy, mic, fallback, focus_request, speech_engine
+    global busy, mic, fallback, focus_request, speech_engine, youtube_request
     if event in ("plan","patch","answer","failed","code_result"):
         busy = False
     if event == "spoken":
@@ -650,6 +663,11 @@ def handle(event, data):
         trace("command received")
         command(data)
         trace("command dispatched")
+    elif event == "youtube_result":
+        token,url,message = data
+        if token is youtube_request:
+            youtube_request = None
+            launch_task("youtube","video",message,url)
     elif event == "vision_status":
         log(data)
     elif event == "focus_target":
