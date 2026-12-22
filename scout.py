@@ -1,5 +1,6 @@
 """Blender-rendered, click-through UFO with an action-synchronized flight."""
 import math
+import desktop_focus
 import queue
 import threading
 import time
@@ -38,8 +39,7 @@ class Scout:
         self.closed = False
         self.results = queue.Queue()
         self.mission = None
-        if enabled and visible:
-            self._schedule()
+        self.tracking = None
 
     @property
     def active(self):
@@ -82,7 +82,7 @@ class Scout:
         self.win.overrideredirect(True)
         self.win.attributes("-topmost",True,"-transparentcolor","#010203")
         self.win.configure(bg="#010203", takefocus=False)
-        self.label = tk.Label(self.win,bg="#010203",bd=0,highlightthickness=0,takefocus=False)
+        self.label = tk.Canvas(self.win,bg="#010203",bd=0,highlightthickness=0,takefocus=False)
         self.label.pack(fill="both",expand=True)
         self.frames = [tk.PhotoImage(file=str(p)).subsample(3,3)
                        for p in sorted(ASSETS.glob("frame_*.png"))]
@@ -93,16 +93,59 @@ class Scout:
             return
         nonactivating(self.win, click_through=True)
 
+    def follow(self, field, count):
+        # Called by the typing worker. Only the UI thread touches Tk.
+        self.tracking = (field,count)
+
+    def _target(self):
+        if self.state != "working" or not self.tracking:
+            return None
+        field,count = self.tracking
+        try:
+            info = desktop_focus.gui_info(field.window)
+            if info.hwndFocus != field.focus:
+                return None
+            point = desktop_focus.caret_point(info)
+        except (OSError,RuntimeError):
+            point = None
+        if point is None:
+            # Custom editors may expose only a field rectangle.
+            x,y = field.point
+            x += count*7
+            if field.bounds:
+                left,top,width,height = field.bounds
+                x = min(x,round(left+width-3))
+            point = (x,y)
+        x,y = point
+        return (max(getattr(self.rect,"left",0),min(x,self.rect.right-4)),
+                max(getattr(self.rect,"top",0),min(y,self.rect.bottom-4)))
+
     def _render(self, now):
-        if not self.enabled or not (self.visible or self.active):
+        if not self.enabled or not self.visible or not self.active:
             return
         if self.win is None:
             self._build()
         if not self.win:
             return
-        x,y = self.clamp(self.position)
-        self.win.geometry(f"{WIDTH}x{HEIGHT}+{round(x)}+{round(y)}")
-        self.label.configure(image=self.frames[int(now*10)%len(self.frames)])
+        point = self._target()
+        if point:
+            self.position = self.near(point)
+        x,y = map(round,self.clamp(self.position))
+        top = min(y,point[1]-3) if point else y
+        bottom = max(y+HEIGHT,point[1]+4) if point else y+HEIGHT
+        self.win.geometry(f"{WIDTH}x{bottom-top}+{x}+{top}")
+        canvas = self.label
+        canvas.delete("all")
+        if point:
+            tx,ty = point[0]-x,point[1]-top
+            cx,cy = WIDTH//2,y-top+HEIGHT//2
+            pulse = 2+math.sin(now*22)
+            for width,color in ((8,"#087b99"),(4,"#22dfff"),(1,"#eaffff")):
+                canvas.create_polygon(cx-width,cy,cx+width,cy,tx+1,ty,tx-1,ty,
+                                      fill=color,tags="beam")
+            canvas.create_oval(tx-pulse,ty-pulse,tx+pulse,ty+pulse,
+                               fill="#ffffff",outline="#24efff",tags="beam")
+        canvas.create_image(0,y-top,anchor="nw",image=self.frames[int(now*10)%len(self.frames)])
         if self.win.state() == "withdrawn":
             self.win.deiconify()
             nonactivating(self.win, click_through=True)
@@ -112,6 +155,7 @@ class Scout:
         if self.active or self.closed:
             return False
         self.mission = (work, on_done, on_error, threading.Event())
+        self.tracking = None
         self.outcome = None
         self.visible = True
         self.position = self.dock()
@@ -160,6 +204,8 @@ class Scout:
                     success,result = self.outcome
                     self.mission = None
                     self.state = "idle"
+                    self.tracking = None
+                    self.conceal()
                     (on_done if success else on_error)(result)
         elif self.state == "working":
             if self.outcome is None:
@@ -169,10 +215,12 @@ class Scout:
                     pass
             # Allow a short visible work animation even for instant shell actions.
             if self.outcome is not None and now-self.started >= .32:
+                if self.tracking:
+                    self._render(now)
                 self._travel("returning", self.dock())
 
     def _schedule(self):
-        if self.timer is None and not self.closed and (self.active or (self.enabled and self.visible)):
+        if self.timer is None and not self.closed and self.active:
             self.timer = self.root.after(20 if self.active else 90, self._tick)
 
     def _tick(self):

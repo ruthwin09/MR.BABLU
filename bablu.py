@@ -252,7 +252,10 @@ def type_at(value, field):
     def perform(cancelled):
         if cancelled.is_set() or not field.matches(check_accessibility=True):
             raise ValueError("The focused text box changed or was cancelled. No text was entered.")
-        handsfree.type_text(value,field.window,guard=field.matches,cancelled=cancelled,
+        track = (lambda count: scout.follow(field,count)) if scout and scout.enabled else None
+        if track:
+            track(0)
+        handsfree.type_text(value,field.window,guard=field.matches,cancelled=cancelled,progress=track,
                             pace=.025 if scout and scout.enabled else 0)
     def finished(_):
         pet.react("done",2)

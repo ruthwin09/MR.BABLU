@@ -93,6 +93,7 @@ class Target:
     focus: int
     point: tuple
     runtime_id: tuple = ()
+    bounds: tuple = ()
 
     def matches(self, check_accessibility=False):
         try:
@@ -125,7 +126,7 @@ def capture(expected=None):
         if all(math.isfinite(v) for v in (x,y,w,h)) and w > 0 and h > 0:
             if point is None or not (x <= point[0] <= x+w and y <= point[1] <= y+h):
                 point = (round(x+min(25,w/2)),round(y+h/2))
-            return Target(window,info.hwndFocus,point,tuple(meta.get("id",())))
+            return Target(window,info.hwndFocus,point,tuple(meta.get("id",())),(x,y,w,h))
     if point is not None:
         return Target(window,info.hwndFocus,point)
     raise RuntimeError("I couldn't locate an editable field. Click inside the text box and try again.")

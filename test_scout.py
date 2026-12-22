@@ -3,7 +3,7 @@ import time
 import tkinter as tk
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from scout import Scout, flight_point, flight_duration, WIDTH, HEIGHT
 
@@ -45,6 +45,7 @@ class FlightTests(unittest.TestCase):
         done.assert_not_called()
         scout._advance(scout.started+scout.duration+.001)
         self.assertEqual(scout.state,"idle")
+        self.assertFalse(scout.visible)
         self.assertEqual(scout.position,scout.dock())
         done.assert_called_once_with("typed")
         failed.assert_not_called()
@@ -65,7 +66,18 @@ class FlightTests(unittest.TestCase):
         self.addCleanup(root.destroy)
         scout=Scout(root,self.rect)
         self.addCleanup(scout.close)
+        self.assertIsNone(scout.timer)
+        scout.state="working"
+        field=SimpleNamespace(window=1,focus=2,point=(200,300))
+        scout.follow(field,0)
+        with patch("desktop_focus.gui_info",return_value=SimpleNamespace(hwndFocus=2)), patch("desktop_focus.caret_point",side_effect=[(200,300),(240,300),(100,330)]):
+            for point in [(200,300),(240,300),(100,330)]:
+                scout._render(time.monotonic())
+                self.assertEqual(scout.position,scout.near(point))
+                self.assertTrue(scout.label.find_withtag("beam"))
+        scout.state="returning"
         scout._render(time.monotonic())
+        self.assertFalse(scout.label.find_withtag("beam"))
         root.update()
         self.assertTrue(scout.win.winfo_viewable())
         self.assertEqual(len(scout.frames),8)
@@ -75,3 +87,10 @@ class FlightTests(unittest.TestCase):
         scout.conceal()
         root.update()
         self.assertFalse(scout.win.winfo_viewable())
+
+    def test_estimate_stays_inside_field(self):
+        scout=Scout(Mock(),self.rect)
+        scout.state="working"
+        scout.follow(SimpleNamespace(window=1,focus=2,point=(100,120),bounds=(90,100,80,40)),80)
+        with patch("desktop_focus.gui_info",side_effect=RuntimeError):
+            self.assertEqual(scout._target(),(167,120))

@@ -107,7 +107,7 @@ class Approval:
         return False
 
 
-def type_text(text,target,guard=None,cancelled=None,pace=0):
+def type_text(text,target,guard=None,cancelled=None,pace=0,progress=None):
     user = ctypes.windll.user32
     user.GetForegroundWindow.restype = ctypes.c_void_p
     if not target or target!=user.GetForegroundWindow():
@@ -127,6 +127,8 @@ def type_text(text,target,guard=None,cancelled=None,pace=0):
             raise ValueError("Typing stopped because the destination changed or you cancelled.")
         if user.GetForegroundWindow()!=target or user.SendInput(2,keys,ctypes.sizeof(Input))!=2:
             raise ValueError("Typing interrupted.")
+        if progress and not 0xD800 <= unit <= 0xDBFF:
+            progress(i//2+1)
         if pace:
             if cancelled and cancelled.wait(pace):
                 raise ValueError("Typing cancelled.")
