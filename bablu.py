@@ -778,7 +778,7 @@ if __name__ == "__main__":
     agenda = Agenda(home/"agenda.sqlite")
     root = tk.Tk()
     voice_only = "--text" not in sys.argv
-    standby = voice_only and "--standby" in sys.argv
+    standby = voice_only and ("--standby" in sys.argv or "--hidden" in sys.argv)
     if voice_only:
         root.withdraw()
     root.title("MR. BABLU")
@@ -790,11 +790,20 @@ if __name__ == "__main__":
         status = tk.StringVar()
         panel = Panel(root,rect,home/"settings.json",lambda text:send("typed",text),setting,status)
         pet = Companion(root,rect,send,standby=standby)
+        if standby and "--hidden" not in sys.argv:
+            pet.reveal()
         bubble = ReplyBubble(root,rect,panel.open)
         scout = Scout(root,rect,enabled=panel.options["scout"],visible=not standby)
         last_check = deadline = 0
         mic = threading.Event()
         if "--smoke" in sys.argv:
+            root.update()
+            if standby:
+                assert not root.winfo_viewable()
+                if "--hidden" in sys.argv:
+                    assert pet.native is None
+                else:
+                    assert pet.native and pet.native.win.winfo_viewable()
             root.after(1200,root.destroy)
         else:
             setting("mic",panel.options["mic"])
