@@ -39,3 +39,18 @@ class SpeechTests(unittest.TestCase):
             ("wake",""),("command","open Chrome."),("command","What time is it?")])
         self.assertEqual(model.transcribe.call_args.kwargs["audio"][1],16000)
 
+
+    @patch.dict(os.environ, BABLU_RMS="")
+    def test_soft_speech_and_noise(self):
+        gate = voice.SpeechGate()
+        for _ in range(30):
+            self.assertFalse(gate.voiced(.001,False))
+        self.assertTrue(gate.voiced(.007,False))
+        self.assertTrue(gate.voiced(.003,True))
+        self.assertFalse(gate.voiced(.001,True))
+
+    @patch.dict(os.environ, BABLU_RMS="0.02")
+    def test_manual_threshold(self):
+        gate=voice.SpeechGate()
+        self.assertFalse(gate.voiced(.015,False))
+        self.assertTrue(gate.voiced(.025,False))

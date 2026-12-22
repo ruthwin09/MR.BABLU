@@ -37,6 +37,20 @@ def transcribe_qwen(model, audio):
     return result[0].text.strip() if result else ""
 
 
+class SpeechGate:
+    """Track background level during pauses and keep softer syllables."""
+    def __init__(self):
+        override = os.getenv("BABLU_RMS")
+        self.fixed = float(override) if override else None
+        self.noise = .002
+
+    def voiced(self, rms, active):
+        threshold = self.fixed or max(.004, min(.03, self.noise * 3))
+        if not active and rms < threshold:
+            self.noise = .92*self.noise + .08*rms
+        return rms > threshold * (.65 if active else 1)
+
+
 def listen(send, stop, armed):
     try:
         import numpy as np
@@ -53,18 +67,26 @@ def listen(send, stop, armed):
             from faster_whisper import WhisperModel
             small = WhisperModel("small", device="cpu", compute_type="int8",
                                  cpu_threads=4, local_files_only=True)
+        gate = SpeechGate()
         recent = deque(maxlen=5)
         frames = []
         quiet = 0
         with sd.InputStream(samplerate=16000, channels=1, dtype="float32", blocksize=1600) as mic:
             send("status", ("Qwen3-ASR-"+mode if qwen is not None else "Whisper")+" ready")
             while not stop.is_set():
-                block = mic.read(1600)[0][:, 0].copy()
+                samples, overflow = mic.read(1600)
+                if overflow:
+                    frames.clear()
+                    recent.clear()
+                    if armed.is_set():
+                        send("unclear","")
+                    continue
+                block = samples[:, 0].copy()
                 if speech_blocked():
                     frames.clear()
                     recent.clear()
                     continue
-                loud = np.sqrt(np.mean(block**2)) > float(os.getenv("BABLU_RMS", "0.012"))
+                loud = gate.voiced(float(np.sqrt(np.mean(block**2))),bool(frames))
                 if not frames:
                     recent.append(block)
                     if loud:
@@ -78,6 +100,9 @@ def listen(send, stop, armed):
                     continue
                 audio = np.concatenate(frames)
                 frames.clear()
+                peak = float(np.max(np.abs(audio)))
+                if .001 < peak < .25:
+                    audio *= min(8., .25/peak)
                 active = armed.is_set()
                 if qwen is not None:
                     text = transcribe_qwen(qwen, audio)
@@ -90,7 +115,11 @@ def listen(send, stop, armed):
                     segments, _ = model.transcribe(audio, beam_size=1, language=None if active else "en",
                                                condition_on_previous_text=False, vad_filter=True)
                     text = "".join(s.text for s in segments).strip()
-                if stop.is_set() or speech_blocked() or not text:
+                if stop.is_set() or speech_blocked():
+                    continue
+                if not text:
+                    if active:
+                        send("unclear","")
                     continue
                 hit = wake(text)
                 if hit:
