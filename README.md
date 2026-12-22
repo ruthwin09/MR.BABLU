@@ -125,3 +125,9 @@ Type a command in the panel, optionally prefixed by “showui” or “tars”. 
 Close BABLU and run Install-Qwen-Speech.cmd with internet access. It prepares the project environment, downloads the official Qwen/Qwen3-ASR-0.6B checkpoint, runs a silent audio inference check and verifies the default microphone format. Start-Bablu.cmd then uses the prepared environment. If you use sign-in startup, rerun startup.ps1 from this folder after installation so the shortcut uses this environment.
 
 The default engine is Qwen3-ASR-0.6B for both wake phrases and commands. Normal launches use cached weights only. Without Qwen, BABLU tries cached Whisper small and then Windows speech with its limited vocabulary. Check the panel on launch for the active engine. BABLU_ASR=small explicitly selects Whisper. The Qwen engine runs locally on CPU with automatic language detection. Commands are still interpreted in English. Wait for spoken replies to finish before continuing.
+
+### Screen reading and source repair
+
+Run Setup-Vision.cmd once on a connected Windows laptop with Ollama installed. It downloads Gemma 3 4B and Qwen2.5-Coder 3B and tests both. "Read my screen" requests permission for one primary-display capture. If vision inference is unavailable, Windows OCR reads visible text locally. "Explain my screen" can use cached chat inference on that text.
+
+Save the file before asking "check my code" or "search for errors and fix it". Select the intended file when prompted. A previous selection is reused only if the foreground title matches its full path. The checker supports UTF-8 Python and JavaScript up to 9 KB. JavaScript requires Node. It checks syntax without executing the source. A missing Python colon or unmatched final parenthesis may be saved automatically after a successful parse. Other proposals require diff review. A timestamped .bak beside the source retains the original. Syntax checks do not establish runtime correctness.

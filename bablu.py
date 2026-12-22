@@ -15,6 +15,7 @@ from reply_bubble import ReplyBubble
 from companion import Companion
 from scout import Scout
 import desktop_focus
+import code_assist
 import handsfree
 import actions, brain, hands, voice
 from reminders import Agenda, parse
@@ -398,6 +399,29 @@ def command(text):
             else:
                 log(speech_engine,True)
             return
+        operation = code_assist.intent(clean)
+        if operation:
+            if busy:
+                log("Please wait for the current request to finish.",True)
+                return
+            path = code_assist.active_file(foreground) if not typed else None
+            if not path:
+                choice = filedialog.askopenfilename(parent=root,title="Select the saved source file to "+operation,
+                    initialdir=str(code_assist.selected.parent) if code_assist.selected else None,
+                    filetypes=[("Python and JavaScript","*.py *.js *.mjs *.cjs")])
+                if not choice:
+                    log("No file selected.")
+                    return
+                path = code_assist.selected = Path(choice)
+            def work():
+                try:
+                    if operation=="check":
+                        return "report",code_assist.check(path)
+                    return code_assist.repair(path,text)
+                except Exception as exc:
+                    return "error",str(exc)[:350]
+            job("code_result",work,"code")
+            return
         if voice_only and clean=="vision status":
             import visual
             worker(visual.status,result="vision_status")
@@ -473,14 +497,7 @@ def command(text):
             return
         if clean.startswith("remind me"):
             text = clean
-        if not typed and re.match(r"(fix|debug|repair)\b",clean):
-            source = os.getenv("BABLU_SOURCE")
-            if not source or not Path(source).is_file():
-                log("Set BABLU SOURCE to the source file you want me to repair first.",True)
-                return
-            ask_voice("Analyze "+Path(source).name,lambda:job("patch",actions.repair,Path(source),text))
-            return
-        if not typed and re.search(r"\b(?:read|describe|scan|analyze|analyse|look at|what.s on|what is on) (?:my |the )?screen\b",clean) and not clean.startswith(("search ","remind me ")):
+        if not typed and re.search(r"\b(?:read|describe|scan|analyze|analyse|look at|what.s on|what is on|explain|understand) (?:my |the )?screen\b",clean) and not clean.startswith(("search ","remind me ")):
             ask_voice("Capture your primary screen for local analysis",lambda:job("answer",brain.screen,text))
             return
     if review_box or paste_timer:
@@ -535,14 +552,7 @@ def command(text):
         value = text[5:]
         review("Paste in 3 seconds", "After approval, click the destination field within 3 seconds. "
                "Text will be entered in the active window.\n\n"+value, lambda: paste(value))
-    elif re.match(r"(fix|debug|repair)\b",clean):
-        pet.react("review")
-        file = filedialog.askopenfilename(title="Choose the source file to repair")
-        if file:
-            job("patch",actions.repair,Path(file),text)
-        else:
-            pet.react("cancelled",1.5)
-    elif re.search(r"\b(?:read|describe|scan|analyze|analyse|look at|what.s on|what is on) (?:my |the )?screen\b",clean):
+    elif re.search(r"\b(?:read|describe|scan|analyze|analyse|look at|what.s on|what is on|explain|understand) (?:my |the )?screen\b",clean):
         if messagebox.askyesno("Screen access","Capture your primary display for local analysis?"):
             hide()
             pet.react("scan",2)
@@ -563,7 +573,7 @@ def command(text):
 def dispatch(event, data):
     global typed
     previous = typed
-    typed = event in ("typed","typed_capture") or (job_typed and event in ("plan","patch","answer","failed"))
+    typed = event in ("typed","typed_capture") or (job_typed and event in ("plan","patch","answer","failed","code_result"))
     try:
         handle(event,data)
     finally:
@@ -572,7 +582,7 @@ def dispatch(event, data):
 
 def handle(event, data):
     global busy, mic, fallback, focus_request, speech_engine
-    if event in ("plan","patch","answer","failed"):
+    if event in ("plan","patch","answer","failed","code_result"):
         busy = False
     if event == "spoken":
         trace("speech playback complete")
@@ -651,6 +661,18 @@ def handle(event, data):
             type_at(value,field)
     elif event in ("capture","typed_capture"):
         job("answer",brain.screen,data)
+    elif event == "code_result":
+        outcome,result=data
+        if outcome=="review":
+            path,original,updated,diff=result
+            def apply_review():
+                backup=actions.apply(path,original,updated)
+                pet.react("done",2)
+                log("Saved "+path.name+". Backup: "+backup.name,True)
+            review("Apply checked edit",str(path)+"\n\n"+diff,apply_review)
+        else:
+            pet.react("error" if outcome=="error" else "done",2)
+            log(result,True)
     elif event == "patch":
         path, raw, new, diff = data
         def save():
