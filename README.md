@@ -23,9 +23,11 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\setup.ps1
 
 For [Qwen3 speech recognition](#qwen3-asr-06b-speech-setup), close Bablu and run `Install-Qwen-Speech.cmd`. To launch the seated pet automatically, [register the Windows sign-in shortcut](#start-at-windows-sign-in). If you already ran `Install-Bablu.cmd` successfully, it registered the shortcut for you.
 
-## Restart from the taskbar
+## Restart Bablu
 
-Click the teal circular arrow **Restart BABLU** near the Windows clock. If Windows hides it, open the **^** menu and drag the icon beside the clock. You can also right-click Bablu and choose **Restart**. Restarting ends the current conversation and any active task. Saved settings and reminders stay in place.
+Click Bablu, then click **Restart** beside **Settings** at the top of the panel. The button stays visible in Settings too.
+
+Alternatively, click the teal circular arrow **Restart BABLU** near the Windows clock. If Windows hides it, open the **^** menu and drag the icon beside the clock. You can also right-click Bablu and choose **Restart**. Restarting ends the current conversation and any active task. Saved settings and reminders stay in place.
 
 The icon runs with Bablu. After **Quit** or a crash, use `Start-Bablu.cmd` or sign in again if startup is enabled.
 

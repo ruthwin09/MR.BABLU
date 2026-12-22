@@ -7,7 +7,7 @@ DEFAULTS = dict(mic=True, speak=True, text_replies=True, continuous=True, scout=
 
 
 class Panel:
-    def __init__(self, root, rect, path, submit, change, status):
+    def __init__(self, root, rect, path, submit, change, status, restart):
         self.root, self.path, self.change = root, path, change
         self.options = DEFAULTS.copy()
         try:
@@ -36,6 +36,8 @@ class Panel:
         button(top,"×",root.withdraw).pack(side="right")
         self.switch = button(top,"Settings",self.toggle)
         self.switch.pack(side="right",padx=6)
+        self.restart = button(top,"Restart",restart,True)
+        self.restart.pack(side="right")
         tk.Label(body,textvariable=status,bg=BG,fg=MUTED,font=("Segoe UI",-13),anchor="w").pack(fill="x",pady=(1,4))
         self.chat = tk.Frame(body,bg=BG)
         self.chat.pack(fill="both",expand=True)

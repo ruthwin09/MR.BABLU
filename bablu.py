@@ -803,7 +803,7 @@ if __name__ == "__main__":
     root.attributes("-topmost",True)
     if voice_only:
         status = tk.StringVar()
-        panel = Panel(root,rect,home/"settings.json",lambda text:send("typed",text),setting,status)
+        panel = Panel(root,rect,home/"settings.json",lambda text:send("typed",text),setting,status,request_restart)
         pet = Companion(root,rect,send,standby=standby)
         if standby and "--hidden" not in sys.argv:
             pet.reveal()
