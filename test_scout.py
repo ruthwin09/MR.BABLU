@@ -113,3 +113,53 @@ class FlightTests(unittest.TestCase):
         self.assertEqual(scout._target(),(145,122))
         gui.return_value.hwndFocus=3
         self.assertIsNone(scout._target())
+
+    def test_dock_light_and_fade_at_both_ends(self):
+        from scout import APPEAR, DISAPPEAR
+        root = tk.Tk()
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        scout = Scout(root,self.rect)
+        self.addCleanup(scout.close)
+        work,done,failed = Mock(),Mock(),Mock()
+        scout.start((200,200),work,done,failed)
+        def render(offset):
+            now = scout.started+offset
+            scout._advance(now)
+            scout._render(now)
+        render(APPEAR/2)
+        self.assertEqual(scout.position,scout.dock())
+        self.assertAlmostEqual(scout.win.attributes("-alpha"),.5,delta=.01)
+        self.assertTrue(scout.label.find_withtag("dock"))
+        work.assert_not_called()
+        render(APPEAR+scout.flight/2)
+        self.assertEqual(scout.win.attributes("-alpha"),1)
+        self.assertFalse(scout.label.find_withtag("dock"))
+        self.assertNotEqual(scout.position,scout.dock())
+        scout.cancel()
+        render(scout.flight+DISAPPEAR/2)
+        self.assertEqual(scout.position,scout.dock())
+        self.assertAlmostEqual(scout.win.attributes("-alpha"),.5,delta=.01)
+        failed.assert_not_called()
+        render(scout.duration+.001)
+        self.assertEqual(scout.win.state(),"withdrawn")
+        self.assertFalse(scout.active)
+        failed.assert_called_once()
+        self.assertTrue(scout.start((200,200),work,done,failed))
+        render(0)
+        self.assertEqual(scout.win.attributes("-alpha"),0)
+
+    def test_cancel_during_appearance_reverses_without_flash(self):
+        from scout import APPEAR
+        scout = Scout(Mock(),self.rect)
+        work,done,failed = Mock(),Mock(),Mock()
+        scout.start((200,200),work,done,failed)
+        scout._advance(scout.started+APPEAR/3)
+        before = scout.presence
+        scout.cancel()
+        scout._advance(scout.started+scout.duration/2)
+        self.assertAlmostEqual(scout.presence,before/2)
+        scout._advance(scout.started+scout.duration+.01)
+        work.assert_not_called()
+        failed.assert_called_once()
+        self.assertFalse(scout.active)

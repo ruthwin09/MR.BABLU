@@ -141,7 +141,7 @@ Restart with Start-Bablu.cmd after an update. Chrome is launched via the Windows
 
 Bablu pilots Scout from a miniature laptop. He taps the keys while the UFO emblem pulses from takeoff until Scout returns, even during spoken replies.
 
-The silver Scout docks beside BABLU and flies along a smooth curved path when a desktop action runs. Its original editable Blender model and eight transparent rendered frames are in `assets/ufo`. BABLU's coordinated departure, working, and return poses are baked from Blender keyframes by `build_pet_mission_motion.py`. Blender is not needed when running BABLU.
+Scout fades in beside Bablu with a cyan ring and glints, lifts off, then flies to the target. After returning, Scout settles into the ring and fades away. Say **show UFO** to preview the flight. Its original editable Blender model and eight transparent rendered frames are in `assets/ufo`. BABLU's coordinated departure, working, and return poses are baked from Blender keyframes by `build_pet_mission_motion.py`. Blender is not needed when running BABLU.
 
 - Say **Hey Bablu**, then **show UFO** to see a safe demonstration without opening anything.
 - Click inside a text box in an application, say **type hello world**, then say **confirm**. Scout flies to the text box, tracks typing with a pulsing cyan glow and returns. When the app hides its caret, Scout estimates the position from text width and the field bounds. Keep the same field focused until it finishes; a missing or changed field aborts the action. Password and read-only fields are not supported.

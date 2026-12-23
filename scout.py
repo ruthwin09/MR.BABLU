@@ -12,6 +12,8 @@ from overlay import nonactivating
 
 WIDTH, HEIGHT = 51, 39
 GLOW = 8
+APPEAR = .28
+DISAPPEAR = .34
 ASSETS = Path(__file__).with_name("assets")/"ufo"
 
 
@@ -35,6 +37,7 @@ class Scout:
         self.enabled, self.visible = enabled, visible
         self.win = self.label = None
         self.frames = []
+        self.presence = 1.0
         self.position = self.dock()
         self.state = "idle"
         self.timer = None
@@ -151,6 +154,19 @@ class Scout:
             self.label.create_oval(x-r,y-r,x+r,y+r,fill=color,outline="",
                                    stipple=stipple,tags="glow")
 
+    def _dock_light(self):
+        # A contracting halo and three tiny glints stay inside the UFO footprint.
+        t = self.presence
+        radius = 3 + 20*math.sin(math.pi*t)
+        cx = WIDTH/2
+        self.label.create_oval(cx-radius,30-radius*.22,cx+radius,30+radius*.22,
+                               outline="#78f9ff",width=2,tags="dock")
+        for x,y,offset in ((8,21,0),(41,19,.17),(16,14,.3)):
+            size = 3*math.sin(math.pi*t)**2
+            y -= 11*t + offset*8
+            self.label.create_line(x-size,y,x+size,y,fill="#caffff",tags="dock")
+            self.label.create_line(x,y-size,x,y+size,fill="#caffff",tags="dock")
+
     def _render(self, now):
         if not self.enabled or not self.visible or not self.active:
             return
@@ -170,9 +186,14 @@ class Scout:
         self.win.geometry(f"{right-left}x{bottom-top}+{left}+{top}")
         canvas = self.label
         canvas.delete("all")
+        t = self.presence
+        self.win.attributes("-alpha",t*t*(3-2*t))
         if point:
             self._glow(px-left,py-top,now)
-        canvas.create_image(x-left,y-top,anchor="nw",image=self.frames[int(now*10)%len(self.frames)])
+        if 0 < t < 1:
+            self._dock_light()
+        lift = round(5*(1-t))
+        canvas.create_image(x-left,y-top+lift,anchor="nw",image=self.frames[int(now*10)%len(self.frames)])
         if self.win.state() == "withdrawn":
             self.win.deiconify()
             nonactivating(self.win, click_through=True)
@@ -186,6 +207,7 @@ class Scout:
         self.outcome = None
         self.visible = True
         self.position = self.dock()
+        self.presence = 0.0
         self._travel("outbound", self.clamp(destination))
         self._schedule()
         return True
@@ -194,7 +216,12 @@ class Scout:
         self.state = state
         self.started = time.monotonic()
         self.origin, self.destination = self.position, destination
-        self.duration = flight_duration(self.origin,self.destination)
+        self.flight = flight_duration(self.origin,self.destination)
+        # A cancellation during materialization reverses from the current opacity.
+        self.initial_presence = self.presence
+        if state == "returning" and self.origin == self.destination:
+            self.flight = 0.0
+        self.duration = self.flight + (APPEAR if state == "outbound" else DISAPPEAR*self.presence)
 
     def _work(self):
         work,_,_,cancelled = self.mission
@@ -220,9 +247,16 @@ class Scout:
 
     def _advance(self, now):
         if self.state in ("outbound","returning"):
-            t = (now-self.started)/self.duration
-            self.position = flight_point(self.origin,self.destination,t)
-            if t >= 1:
+            elapsed = max(0.,now-self.started)
+            if self.state == "outbound":
+                self.presence = min(1.,elapsed/APPEAR)
+                travel = elapsed-APPEAR
+            else:
+                self.presence = max(0.,self.initial_presence-max(0.,elapsed-self.flight)/DISAPPEAR)
+                travel = elapsed
+            progress = travel/self.flight if self.flight else 1.
+            self.position = flight_point(self.origin,self.destination,progress)
+            if elapsed >= self.duration:
                 self.position = self.destination
                 if self.state == "outbound":
                     self._work()
