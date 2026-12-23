@@ -115,6 +115,14 @@ A green check means the repair was saved or the typing action finished. Bablu ca
 
 The app looks for Electron in the local node_modules or D:\BABLU-model\bubblu\node_modules. The bundled native renderer uses PyMuPDF with simplified colors when Electron is unavailable. To force native mode set $env:BABLU_NATIVE='1' in PowerShell. For a typed preview install pymupdf in the same Python environment first.
 
+## Move an installed Windows copy to D
+
+Quit Bablu and close any installers. Run **Move-Bablu-to-D.cmd** from the original MR.BABLU folder on C. This tool expects the per-user Python 3.11 installation, a local D drive with junction support, and an unused `D:\BABLU-COPILOT` path.
+
+The tool copies and verifies the project including Git and the virtual environment, refreshes Python launchers, and moves local settings, reminders and supported Qwen/Whisper caches. Windows directory junctions keep the original data and model paths usable. Shared Python and Ollama installations remain where they are. Keep D available when using these models. The tool tests startup and updates the Windows sign-in shortcut.
+
+Press Enter at the cleanup prompt to keep the original project and data backups. Typing **REMOVE** permanently deletes those originals, including the synced OneDrive project if applicable. Use the D copy for future changes.
+
 ## Start at Windows sign-in
 
 From this folder, run **powershell.exe -NoProfile -File .\startup.ps1** once as your normal Windows user. Keep the folder in place. The script checks Python, prefers the project's virtual environment, creates MR.BABLU.lnk in the current user's Startup folder, and verifies the saved shortcut. To undo, open shell:startup and remove that shortcut.
