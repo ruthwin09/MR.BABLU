@@ -46,7 +46,9 @@ def chrome_path():
 def open_chrome(url=None):
     """Ask Windows to launch Chrome through the user's normal shell."""
     exe = chrome_path()
-    args = "--new-window" if url is None else '--new-window "' + url.replace('"', '%22') + '"'
+    # A URL alone lets Chrome reuse its existing window, including on repeat launches.
+    target = url or "chrome://newtab/"
+    args = '"' + target.replace('"', '%22') + '"'
     # ShellExecute uses the interactive user's App Paths and Chrome's existing
     # instance, instead of requiring a new child process to survive our caller.
     try:
@@ -55,9 +57,7 @@ def open_chrome(url=None):
     except OSError as shell_error:
         if not exe:
             raise FileNotFoundError("Google Chrome was not found in Windows.") from shell_error
-    cmd = [str(exe), "--new-window"]
-    if url:
-        cmd.append(url)
+    cmd = [str(exe), target]
     proc = subprocess.Popen(cmd)
     try:
         code = proc.wait(timeout=.8)

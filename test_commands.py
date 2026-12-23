@@ -73,13 +73,13 @@ class Commands(unittest.TestCase):
     def test_chrome(self, shell, start, path):
         for name in ("Chrome","Google Chrome","browser"):
             app.command("Open "+name)
-            shell.assert_called_with("chrome.exe","open",arguments="--new-window")
+            shell.assert_called_with("chrome.exe","open",arguments='"chrome://newtab/"')
         start.assert_not_called()
         shell.side_effect = OSError("Shell unavailable")
         start.return_value.wait.return_value = 0
         for name in ("Chrome","Google Chrome","browser"):
             app.command("Open "+name)
-            start.assert_called_with(["chrome.exe","--new-window"])
+            start.assert_called_with(["chrome.exe","chrome://newtab/"])
         start.return_value.wait.return_value = 1
         app.command("Open Chrome")
         self.assertIn("could not start",app.log.call_args.args[0])
@@ -97,11 +97,25 @@ class Commands(unittest.TestCase):
         launch.assert_called_with("chrome search python tutorials")
 
     @patch("actions.chrome_path",return_value="chrome.exe")
+    @patch("actions.subprocess.Popen")
+    @patch("actions.os.startfile")
+    def test_youtube_after_chrome(self,shell,start,path):
+        app.command("Open Chrome")
+        app.command("Open YouTube")
+        self.assertEqual([c.kwargs["arguments"] for c in shell.call_args_list],
+                         ['"chrome://newtab/"', '"https://www.youtube.com/"'])
+        start.assert_not_called()
+        shell.side_effect = OSError
+        start.return_value.wait.return_value = 0
+        app.command("Open YouTube")
+        start.assert_called_once_with(["chrome.exe","https://www.youtube.com/"])
+
+    @patch("actions.chrome_path",return_value="chrome.exe")
     @patch("actions.os.startfile")
     def test_chrome_search(self,shell,path):
         app.actions.launch("chrome search c++ tutorials")
         shell.assert_called_once_with("chrome.exe","open",
-            arguments='--new-window "https://www.google.com/search?q=c%2B%2B+tutorials"')
+            arguments='"https://www.google.com/search?q=c%2B%2B+tutorials"')
 
     @patch("actions.os.startfile")
     @patch("actions.chrome_path",return_value="chrome.exe")
@@ -109,7 +123,7 @@ class Commands(unittest.TestCase):
         for name in ("youtube","github","gmail","google","google dogs","youtube music"):
             app.actions.launch(name)
             self.assertEqual(shell.call_args.args[0],"chrome.exe")
-            self.assertIn("https://",shell.call_args.kwargs["arguments"])
+            self.assertTrue(shell.call_args.kwargs["arguments"].startswith('"https://'))
         for name in ("edge","microsoft edge","msedge.exe"):
             with self.assertRaises(ValueError):
                 app.actions.launch(name)
