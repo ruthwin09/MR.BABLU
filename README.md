@@ -66,7 +66,7 @@ Run one copy at a time. Use **Ctrl+Alt+B** to wake Bablu. Some examples below re
 | --- | --- |
 | Open YouTube | Opens YouTube in a new tab in the existing Chrome window, or starts Chrome if needed |
 | Search for Raj Shamani and play first video in YouTube | Searches public YouTube results for Raj Shamani and opens the first regular video in Chrome. Rankings may differ from your account. If lookup fails, opens the search results. Chrome may require a click to play. |
-| Open YouTube piano lessons | Searches YouTube |
+| Search piano lessons in YouTube | Returns to an existing Chrome YouTube tab and searches there. If Windows cannot select and verify a YouTube tab, Chrome opens the results in a new tab. |
 | Open Notepad | Also supports Calculator, Paint, Google, Gmail and GitHub |
 | Type Good morning | Focus the destination first, then confirm the text. Avoid terminals and sensitive fields. |
 | Remind me at 3.00 to study | Chooses the next 3 AM or PM in local time. Check the displayed time. |

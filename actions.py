@@ -43,8 +43,24 @@ def chrome_path():
     return None
 
 
+def reuse_youtube_tab(url):
+    """Pass the destination as data, never as PowerShell source."""
+    try:
+        script = Path(__file__).with_name("youtube_tab.ps1").read_text(encoding="utf8")
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+            env={**os.environ, "BABLU_YOUTUBE_URL": url},
+            capture_output=True, timeout=6, creationflags=subprocess.CREATE_NO_WINDOW)
+        return result.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def open_chrome(url=None):
     """Ask Windows to launch Chrome through the user's normal shell."""
+    if url and url.startswith(("https://www.youtube.com/results?search_query=",
+                               "https://www.youtube.com/watch?v=")) and reuse_youtube_tab(url):
+        return
     exe = chrome_path()
     # A URL alone lets Chrome reuse its existing window, including on repeat launches.
     target = url or "chrome://newtab/"

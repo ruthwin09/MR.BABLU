@@ -119,7 +119,8 @@ class Commands(unittest.TestCase):
 
     @patch("actions.os.startfile")
     @patch("actions.chrome_path",return_value="chrome.exe")
-    def test_chrome_only(self,path,shell):
+    @patch("actions.reuse_youtube_tab",return_value=False)
+    def test_chrome_only(self,reuse,path,shell):
         for name in ("youtube","github","gmail","google","google dogs","youtube music"):
             app.actions.launch(name)
             self.assertEqual(shell.call_args.args[0],"chrome.exe")
