@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bablu · Desktop companion</title><link rel="stylesheet" href="/app.css"><script defer src="/app.js"></script></head>
+<body>
+<aside id="sidebar">
+<div class="brand"><div class="mark"><svg viewBox="0 0 40 40" fill="currentColor"><ellipse cx="7" cy="17" rx="4" ry="5.5" transform="rotate(-20 7 17)"/><ellipse cx="15" cy="10" rx="4" ry="5.7"/><ellipse cx="25" cy="10" rx="4" ry="5.7"/><ellipse cx="33" cy="17" rx="4" ry="5.5" transform="rotate(20 33 17)"/><path d="M20 17C14 17 5 28 9 33C12 37 16 34 20 34S28 37 31 33C35 28 26 17 20 17"/></svg></div>Bablu</div>
+<nav id="nav"></nav>
+<div class="sidebar-foot"><button data-page="settings" class="profile"><span class="avatar">R</span><span>Ruthwin<small>Personal workspace</small></span><i data-icon="chevron"></i></button></div>
+</aside>
+<main>
+<header><button class="icon mobile" id="menu" aria-label="Menu"><i data-icon="menu"></i></button><h1 id="pageTitle">Overview</h1><div class="spacer"></div><span id="connection"><b class="dot"></b> Connecting</span><span class="sep"></span><button class="icon" data-page="reminders" aria-label="Reminders"><i data-icon="bell"></i><b id="alertDot" hidden></b></button><button class="icon" data-page="settings" aria-label="Settings"><i data-icon="settings"></i></button></header>
+<div class="layout">
+<div id="notice" hidden role="status"></div>
+<section id="overview">
+<div class="hero">
+<div class="landscape"></div>
+<div id="mascot"><!--PET--></div>
+<img class="ship" src="/scout.png" alt="Scout">
+<div class="heroText"><div class="eyebrow"><span class="wave"><b></b><b></b><b></b><b></b><b></b></span><span id="heroState">DESKTOP COMPANION</span></div>
+<h2>Hey, Ruthwin<span>!</span></h2>
+<p id="greeting">Connecting to Bablu…</p>
+<div class="row"><button class="primary" id="wake" data-live><i data-icon="mic"></i>Wake Bablu</button><button class="secondary" data-cmd="Go to sleep"><i data-icon="moon"></i>Sleep</button></div></div>
+</div>
+<div id="promptHome"></div>
+<section class="quick"><div class="sectionTitle"><h3>Quick actions</h3><button class="link" data-page="commands">All commands <i data-icon="right"></i></button></div><div id="quick"></div></section>
+<div class="grid">
+<article><div class="sectionTitle"><h3>Recent activity</h3><button class="link" data-page="activity">View all <i data-icon="right"></i></button></div><div id="recent"></div></article>
+<article><div class="sectionTitle"><h3>System status</h3><span class="live" id="tick"></span></div><div id="health"></div></article>
+</div>
+</section>
+<section id="detail" hidden></section>
+<div id="promptChat"></div>
+<form id="prompt"><i data-icon="spark"></i><input id="ask" maxlength="2000" aria-label="Ask Bablu" autocomplete="off" placeholder="Ask Bablu anything or give a command…"><kbd>Ctrl K</kbd><button type="button" id="voice" class="icon" title="Wake voice listening" aria-label="Wake voice listening" data-live><i data-icon="mic"></i></button><button class="send" data-live aria-label="Send"><i data-icon="up"></i></button></form>
+<div id="approval" hidden><span>Bablu needs your approval</span><button data-cmd="cancel">Cancel</button><button class="primary" data-cmd="confirm">Confirm</button></div>
+</div>
+</main>
+<dialog id="dialog"><form id="dialogForm"><div class="sectionTitle"><h3 id="dialogTitle"></h3><button type="button" class="icon" id="close" aria-label="Close"><i data-icon="close"></i></button></div><div id="fields"></div><button class="primary" id="accept">Continue</button></form></dialog>
+<div id="toast" hidden role="status"></div>
+</body></html>

@@ -14,6 +14,7 @@ from panel import Panel
 from reply_bubble import ReplyBubble
 from companion import Companion
 from scout import Scout
+from dashboard import Dashboard
 import desktop_focus
 import youtube_search
 import youtube_box
@@ -103,6 +104,19 @@ def send(event, data):
     events.put((event, data))
 
 
+board = Dashboard(send)
+
+
+def open_dashboard():
+    try:
+        url = board.start()
+        board.publish(sys.modules[__name__],True)
+        actions.open_chrome(url)
+        root.withdraw()
+    except OSError:
+        log("Could not open Dashboard. Check Chrome and try again.")
+
+
 def worker(fn, *args, result=None):
     def run():
         try:
@@ -164,6 +178,11 @@ def wake(beep=True):
 
 def log(text, read=False):
     if voice_only:
+        value = str(text)
+        if value.startswith("You  /  "):
+            board.record(value[8:],"Typed" if typed else "Voice")
+        else:
+            board.record(value)
         if panel:
             panel.log(text)
         if bubble and panel and panel.options.get("text_replies", True) and not str(text).startswith("You  /"):
@@ -441,6 +460,9 @@ def command(text):
         log("Finding your focused text box. Wait or say cancel.",True)
         return
     if not approval.action and not review_box and not paste_timer:
+        if voice_only and question in ("open dashboard","open bablu dashboard","show dashboard"):
+            open_dashboard()
+            return
         if question in ("what day is it","what is the date","what is today's date"):
             pet.react("clock",2)
             log(datetime.now().strftime("Today is %A, %B %d, %Y."),True)
@@ -658,6 +680,9 @@ def handle(event, data):
     global busy, mic, fallback, focus_request, speech_engine, youtube_request
     if event in ("plan","patch","answer","failed","code_result"):
         busy = False
+    if event == "dashboard":
+        board.apply(sys.modules[__name__],data)
+        return
     if event == "spoken":
         trace("speech playback complete")
         if voice_only and mic and not mic.is_set():
@@ -849,6 +874,8 @@ def poll():
             armed.clear()
         if not armed.is_set() and status.get().startswith("Listening"):
             status.set("Ready • Say Hey Bablu")
+        if voice_only and board.server:
+            board.publish(sys.modules[__name__])
         if time.monotonic()-last_check >= 1:
             last_check = time.monotonic()
             for key, due, task in agenda.pending():
@@ -893,7 +920,7 @@ if __name__ == "__main__":
     root.attributes("-topmost",True)
     if voice_only:
         status = tk.StringVar()
-        panel = Panel(root,rect,home/"settings.json",lambda text:send("typed",text),setting,status,request_restart)
+        panel = Panel(root,rect,home/"settings.json",lambda text:send("typed",text),setting,status,request_restart,open_dashboard,board.history.clear)
         pet = Companion(root,rect,send,standby=standby)
         if standby and "--hidden" not in sys.argv:
             pet.reveal()
@@ -923,6 +950,8 @@ if __name__ == "__main__":
             mic.set()
             if isinstance(youtube_request,youtube_box.SearchBox):
                 youtube_request.close()
+            board.close()
+            agenda.db.close()
             scout.close()
             pet.close()
         if restarting:

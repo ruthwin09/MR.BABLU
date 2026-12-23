@@ -8,6 +8,20 @@ Bablu is an animated pug that sits above the Windows taskbar. Say **“Hey Bablu
 
 This scripted animation uses Bablu’s actual poses and Scout’s Blender renders. It illustrates a typing request in a sample notes field. It does not test live speech recognition.
 
+## Web dashboard
+
+Click Bablu on the desktop, then **Dashboard**, or say **Open Bablu dashboard** after waking him. Chrome opens the local controls. The dashboard starts on demand in the running desktop process. It needs no additional installation, browser microphone permission or cloud account.
+
+[View a dashboard screenshot](docs/dashboard.jpg)
+
+- **Overview and Conversation** send prompts through the same desktop command handler. Press Ctrl+K to focus the prompt. Activity shows the latest 100 entries in this session.
+- **Commands** opens 21 shortcuts for apps, search, writing, screen analysis, code and visual actions. Watch for desktop prompts when reviewing a target, approving an action or choosing a file.
+- **Scout** shows the current phase and position relative to the primary work area. Try a test flight or cancel an active flight.
+- **Reminders** uses the same local schedule as speech commands. **AI models** checks the speech engine, cached chat model, Ollama and the two local visual services. Missing models still require setup.
+- **Settings** syncs with the desktop controls. Restarting or quitting ends the web session. Reopen Dashboard from the current Bablu session to reconnect.
+
+The server binds only to 127.0.0.1 on a temporary port. A private launch link authorizes controls on this laptop. Keep it private. Close the tab when finished. Desktop approvals still apply. No remote or phone access is enabled.
+
 ## Quick start on Windows
 
 1. Install [Python 3.11 x64](https://www.python.org/downloads/windows/) with Tk and the Python launcher. Install Chrome for web commands.

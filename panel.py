@@ -7,7 +7,8 @@ DEFAULTS = dict(mic=True, speak=True, text_replies=True, continuous=True, scout=
 
 
 class Panel:
-    def __init__(self, root, rect, path, submit, change, status, restart):
+    def __init__(self, root, rect, path, submit, change, status, restart, dashboard=None, clear_history=None):
+        self.clear_history = clear_history
         self.root, self.path, self.change = root, path, change
         self.options = DEFAULTS.copy()
         try:
@@ -28,14 +29,19 @@ class Panel:
         body.pack(fill="both",expand=True)
         top = tk.Frame(body,bg=BG)
         top.pack(fill="x")
-        tk.Label(top,text="Bablu",font=("Segoe UI",-17,"bold"),fg=WHITE,bg=BG).pack(side="left")
+
         def button(parent, text, fn, accent=False):
             return tk.Button(parent,text=text,command=fn,font=("Segoe UI",-13,"bold"),
                 relief="flat",bd=0,padx=7,pady=3,cursor="hand2",bg=WHITE if accent else CARD,
                 fg=BG if accent else TEXT,activebackground="#bbbbbb",activeforeground=BG)
+        if dashboard:
+            self.dashboard = button(top,"Dashboard",dashboard)
+            self.dashboard.pack(side="left")
+        else:
+            tk.Label(top,text="Bablu",font=("Segoe UI",-17,"bold"),fg=WHITE,bg=BG).pack(side="left")
         button(top,"×",root.withdraw).pack(side="right")
         self.switch = button(top,"Settings",self.toggle)
-        self.switch.pack(side="right",padx=6)
+        self.switch.pack(side="right",padx=4)
         self.restart = button(top,"Restart",restart,True)
         self.restart.pack(side="right")
         tk.Label(body,textvariable=status,bg=BG,fg=MUTED,font=("Segoe UI",-13),anchor="w").pack(fill="x",pady=(1,4))
@@ -112,6 +118,8 @@ class Panel:
             self.entry.focus_set()
 
     def clear(self):
+        if self.clear_history:
+            self.clear_history()
         self.history.configure(state="normal")
         self.history.delete("1.0","end")
         self.history.configure(state="disabled")
