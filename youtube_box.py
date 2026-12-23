@@ -12,6 +12,7 @@ import desktop_focus
 class SearchBox:
     def __init__(self, topic):
         self.topic = topic
+        self.endpoint = None
         self.process = None
         self.timer = None
         self.cancelled = threading.Event()
@@ -67,7 +68,11 @@ class SearchBox:
                 reply = proc.stdout.readline().strip()
                 if reply == "done":
                     return
-                if reply != "typed":
+                self.endpoint = None
+                if reply.startswith("typed "):
+                    x,y = json.loads(reply[6:])
+                    self.endpoint = round(x),round(y)
+                elif reply != "typed":
                     break
                 count += 1
                 follow(count)

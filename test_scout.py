@@ -74,10 +74,16 @@ class FlightTests(unittest.TestCase):
             for point in [(200,300),(240,300),(100,330)]:
                 scout._render(time.monotonic())
                 self.assertEqual(scout.position,scout.near(point))
-                self.assertTrue(scout.label.find_withtag("beam"))
+                self.assertFalse(scout.label.find_withtag("beam"))
+                halo = scout.label.find_withtag("glow")
+                self.assertGreater(len(halo),1)
+                x,y,x2,y2 = scout.label.coords(halo[0])
+                self.assertAlmostEqual((x+x2)/2,point[0]-round(scout.position[0]))
+                self.assertAlmostEqual((y+y2)/2,point[1]-round(scout.position[1]))
         scout.state="returning"
         scout._render(time.monotonic())
         self.assertFalse(scout.label.find_withtag("beam"))
+        self.assertFalse(scout.label.find_withtag("glow"))
         root.update()
         self.assertTrue(scout.win.winfo_viewable())
         self.assertEqual(len(scout.frames),8)
@@ -93,4 +99,17 @@ class FlightTests(unittest.TestCase):
         scout.state="working"
         scout.follow(SimpleNamespace(window=1,focus=2,point=(100,120),bounds=(90,100,80,40)),80)
         with patch("desktop_focus.gui_info",side_effect=RuntimeError):
-            self.assertEqual(scout._target(),(167,120))
+            self.assertEqual(scout._target(),(162,120))
+
+    @patch("desktop_focus.gui_info",return_value=SimpleNamespace(hwndFocus=2))
+    @patch("desktop_focus.caret_point",return_value=(950,400))
+    def test_browser_endpoint_and_stale_caret(self,caret,gui):
+        scout=Scout(Mock(),self.rect)
+        scout.state="working"
+        field=SimpleNamespace(window=1,focus=2,point=(100,120),bounds=(90,100,80,40))
+        scout.follow(field,0)
+        self.assertEqual(scout._target(),(100,120))
+        scout.follow(field,3,"WWW",(145,122))
+        self.assertEqual(scout._target(),(145,122))
+        gui.return_value.hwndFocus=3
+        self.assertIsNone(scout._target())

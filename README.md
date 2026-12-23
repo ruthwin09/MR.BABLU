@@ -2,7 +2,7 @@
 
 Bablu is an animated pug that sits above the Windows taskbar. Say **“Hey Bablu”** to start a conversation, or click him to type a request. He can open Chrome, set reminders, type into a focused field and help review code.
 
-[![Bablu watches Scout type into a notes field with a beam of light](docs/bablu-preview.jpg)](https://github.com/ruthwin09/MR.BABLU/raw/refs/heads/main/docs/bablu-demo.mp4)
+[![Bablu watches Scout type into a notes field with a glowing cursor](docs/bablu-preview.jpg)](https://github.com/ruthwin09/MR.BABLU/raw/refs/heads/main/docs/bablu-demo.mp4)
 
 **[Watch the demo](https://github.com/ruthwin09/MR.BABLU/raw/refs/heads/main/docs/bablu-demo.mp4)** · 13 seconds · 720p · Silent with captions
 
@@ -134,7 +134,7 @@ Restart with Start-Bablu.cmd after an update. Chrome is launched via the Windows
 The silver Scout docks beside BABLU and flies along a smooth curved path when a desktop action runs. Its original editable Blender model and eight transparent rendered frames are in `assets/ufo`. BABLU's coordinated departure, working, and return poses are baked from Blender keyframes by `build_pet_mission_motion.py`. Blender is not needed when running BABLU.
 
 - Say **Hey Bablu**, then **show UFO** to see a safe demonstration without opening anything.
-- Click inside a text box in an application, say **type hello world**, then say **confirm**. Scout flies beside the focused caret or accessible edit field, types, and returns. Keep the same field focused until it finishes; a missing or changed field aborts the action. Password and read-only fields are not supported.
+- Click inside a text box in an application, say **type hello world**, then say **confirm**. Scout flies to the text box, tracks typing with a pulsing cyan glow and returns. When the app hides its caret, Scout estimates the position from text width and the field bounds. Keep the same field focused until it finishes; a missing or changed field aborts the action. Password and read-only fields are not supported.
 - Say **open Chrome** or **open Notepad**. Scout flies near the taskbar, invokes the Windows launch, and returns. Web searches also use this flight.
 - Say **cancel** while Scout is travelling to prevent the action; during typing it stops before the next character where possible. Actions already completed cannot be undone.
 - Disable **Show animated UFO helper** in BABLU Settings to keep the actions without the flight animation.

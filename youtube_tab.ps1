@@ -84,7 +84,25 @@ function Start-Search {
         $prefix += $chars.GetTextElement()
         $inputValue.SetValue($prefix)
         $previous = $prefix
-        [Console]::WriteLine('typed')
+        # A browser may not expose a Win32 caret. Measure the last rendered
+        # character via UI Automation without reading any page text.
+        $reply = 'typed'
+        try {
+            $pattern = $null
+            if ($field.TryGetCurrentPattern([Windows.Automation.TextPattern]::Pattern,[ref]$pattern)) {
+                $range = $pattern.DocumentRange
+                $ends = [Windows.Automation.Text.TextPatternRangeEndpoint]
+                $range.MoveEndpointByRange($ends::Start,$range,$ends::End)
+                [void]$range.MoveEndpointByUnit($ends::Start,[Windows.Automation.Text.TextUnit]::Character,-1)
+                $rects = $range.GetBoundingRectangles()
+                if ($rects.Length -gt 0) {
+                    $last = $rects[-1]
+                    $xy = @($last.Right, ($last.Top + $last.Height/2))
+                    $reply = 'typed ' + ($xy | ConvertTo-Json -Compress)
+                }
+            }
+        } catch { $reply = 'typed' }
+        [Console]::WriteLine($reply)
     }
     exit 3
 }

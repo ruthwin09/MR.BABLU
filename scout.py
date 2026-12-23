@@ -5,11 +5,13 @@ import queue
 import threading
 import time
 import tkinter as tk
+from tkinter import font
 from pathlib import Path
 
 from overlay import nonactivating
 
 WIDTH, HEIGHT = 51, 39
+GLOW = 8
 ASSETS = Path(__file__).with_name("assets")/"ufo"
 
 
@@ -93,32 +95,61 @@ class Scout:
             return
         nonactivating(self.win, click_through=True)
 
-    def follow(self, field, count):
-        # Called by the typing worker. Only the UI thread touches Tk.
-        self.tracking = (field,count)
+    def follow(self, field, count, text="", endpoint=None):
+        # Only the Tk thread measures fonts and draws the overlay.
+        self.tracking = field,count,text,endpoint
 
     def _target(self):
         if self.state != "working" or not self.tracking:
             return None
-        field,count = self.tracking
+        field,count,text,point = self.tracking
+        bounds = getattr(field,"bounds",())
         try:
             info = desktop_focus.gui_info(field.window)
             if info.hwndFocus != field.focus:
                 return None
-            point = desktop_focus.caret_point(info)
+            if point is None:
+                point = desktop_focus.caret_point(info)
         except (OSError,RuntimeError):
-            point = None
+            pass
+        if bounds:
+            left,top,width,height = bounds
+            if point and not (left <= point[0] < left+width and top <= point[1] < top+height):
+                point = None
         if point is None:
-            # Custom editors may expose only a field rectangle.
             x,y = field.point
-            x += count*7
-            if field.bounds:
-                left,top,width,height = field.bounds
-                x = min(x,round(left+width-3))
-            point = (x,y)
-        x,y = point
-        return (max(getattr(self.rect,"left",0),min(x,self.rect.right-4)),
-                max(getattr(self.rect,"top",0),min(y,self.rect.bottom-4)))
+            if text and count:
+                size = max(11,min(20,round(height*.48))) if bounds else 15
+                if getattr(self,"_size",None) != size:
+                    self._font = font.Font(root=self.root,family="Segoe UI",size=-size)
+                    self._size = size
+                x += self._font.measure(text[:count])
+            elif count:
+                x += count*7
+        else:
+            x,y = point
+        if bounds:
+            dx,dy = min(GLOW,width/2),min(GLOW,height/2)
+            x = max(left+dx,min(x,left+width-dx))
+            y = max(top+dy,min(y,top+height-dy))
+        if not (getattr(self.rect,"left",0) <= x < self.rect.right and
+                getattr(self.rect,"top",0) <= y < self.rect.bottom):
+            return None
+        return round(x),round(y)
+
+    def _glow(self, x, y, now):
+        # Keep the bright core small enough to leave the letters readable.
+        pulse = .5 + .5*math.sin(now*7)
+        bounds = getattr(self.tracking[0],"bounds",())
+        radius = 6 + 2*pulse
+        if bounds:
+            radius = min(radius,bounds[2]/2,bounds[3]/2)
+        for scale,color in ((1,"#168aa9"),(.83,"#15bcd5"),(.67,"#23dfeb"),
+                            (.51,"#62f5ff"),(.37,"#b4ffff"),(.23,"#ffffff")):
+            r = radius*scale
+            stipple = "gray25" if scale > .9 else "gray50" if scale > .75 else ""
+            self.label.create_oval(x-r,y-r,x+r,y+r,fill=color,outline="",
+                                   stipple=stipple,tags="glow")
 
     def _render(self, now):
         if not self.enabled or not self.visible or not self.active:
@@ -131,21 +162,17 @@ class Scout:
         if point:
             self.position = self.near(point)
         x,y = map(round,self.clamp(self.position))
-        top = min(y,point[1]-3) if point else y
-        bottom = max(y+HEIGHT,point[1]+4) if point else y+HEIGHT
-        self.win.geometry(f"{WIDTH}x{bottom-top}+{x}+{top}")
+        left,top,right,bottom = x,y,x+WIDTH,y+HEIGHT
+        if point:
+            px,py = point
+            left,top = min(x,px-GLOW),min(y,py-GLOW)
+            right,bottom = max(right,px+GLOW+1),max(bottom,py+GLOW+1)
+        self.win.geometry(f"{right-left}x{bottom-top}+{left}+{top}")
         canvas = self.label
         canvas.delete("all")
         if point:
-            tx,ty = point[0]-x,point[1]-top
-            cx,cy = WIDTH//2,y-top+HEIGHT//2
-            pulse = 2+math.sin(now*22)
-            for width,color in ((8,"#087b99"),(4,"#22dfff"),(1,"#eaffff")):
-                canvas.create_polygon(cx-width,cy,cx+width,cy,tx+1,ty,tx-1,ty,
-                                      fill=color,tags="beam")
-            canvas.create_oval(tx-pulse,ty-pulse,tx+pulse,ty+pulse,
-                               fill="#ffffff",outline="#24efff",tags="beam")
-        canvas.create_image(0,y-top,anchor="nw",image=self.frames[int(now*10)%len(self.frames)])
+            self._glow(px-left,py-top,now)
+        canvas.create_image(x-left,y-top,anchor="nw",image=self.frames[int(now*10)%len(self.frames)])
         if self.win.state() == "withdrawn":
             self.win.deiconify()
             nonactivating(self.win, click_through=True)

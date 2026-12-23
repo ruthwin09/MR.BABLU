@@ -254,7 +254,7 @@ def fly_to_search(session,field):
     def perform(cancelled):
         def track(count):
             if scout and scout.enabled:
-                scout.follow(field,count)
+                scout.follow(field,count,session.topic,session.endpoint)
         track(0)
         session.submit(cancelled,track)
     def finished(_):
@@ -304,7 +304,7 @@ def type_at(value, field):
     def perform(cancelled):
         if cancelled.is_set() or not field.matches(check_accessibility=True):
             raise ValueError("The focused text box changed or was cancelled. No text was entered.")
-        track = (lambda count: scout.follow(field,count)) if scout and scout.enabled else None
+        track = (lambda count: scout.follow(field,count,value)) if scout and scout.enabled else None
         if track:
             track(0)
         handsfree.type_text(value,field.window,guard=field.matches,cancelled=cancelled,progress=track,
@@ -879,6 +879,8 @@ if __name__ == "__main__":
     home = Path(os.environ["LOCALAPPDATA"])/"MrBablu"
     home.mkdir(exist_ok=True)
     agenda = Agenda(home/"agenda.sqlite")
+    # Match UI Automation's physical screen coordinates on scaled Windows desktops.
+    user.SetProcessDPIAware()
     root = tk.Tk()
     voice_only = "--text" not in sys.argv
     standby = voice_only and ("--standby" in sys.argv or "--hidden" in sys.argv)

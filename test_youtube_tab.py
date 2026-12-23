@@ -25,7 +25,7 @@ class TabTests(unittest.TestCase):
                 session.submit.assert_not_called()
                 _,work,done,failed = scout.start.call_args.args
                 work(threading.Event())
-                self.assertEqual(scout.follow.call_args_list,[call(field,0),call(field,1)])
+                self.assertEqual(scout.follow.call_args_list,[call(field,0,"Raj Shamani",None),call(field,1,"Raj Shamani",None)])
                 done(None)
                 bablu.log.assert_called_with("Searched YouTube for Raj Shamani",True)
 
@@ -37,7 +37,7 @@ class TabTests(unittest.TestCase):
             chrome.reset_mock()
             session = youtube_box.SearchBox("Raj Shamani")
             found = Mock()
-            found.stdout.readline.side_effect = ["[42,400,75,300,40]", "typed", "typed", "done"]
+            found.stdout.readline.side_effect = ["[42,400,75,300,40]", "typed", "typed [432.1,94.8]", "done"]
             absent = Mock()
             absent.stdout.readline.return_value = ""
             absent.wait.return_value = 10
@@ -53,6 +53,7 @@ class TabTests(unittest.TestCase):
             found.stdin.write.assert_not_called()
             progress = Mock()
             session.submit(threading.Event(),progress)
+            self.assertEqual(session.endpoint,(432,95))
             self.assertEqual(progress.call_args_list,[call(1),call(2)])
             self.assertEqual(found.stdin.write.call_count,3)
 
