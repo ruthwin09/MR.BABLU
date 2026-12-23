@@ -47,6 +47,8 @@ The icon runs with Bablu. After **Quit** or a crash, use `Start-Bablu.cmd` or si
 
 ## Controls and privacy
 
+Double-click Bablu while he is speaking to stop the current reply and skip waiting speech. This works on the desktop and on the dashboard mascot. The written reply stays available, the microphone setting stays unchanged and new replies can speak normally. A single click on the desktop pet still opens the panel.
+
 - Click Bablu to open the prompt panel. Press Enter to send or Escape to hide it. Settings include the microphone, text and spoken replies, continuous listening and wake beep.
 - Say **“Go to sleep”** to end the conversation. Wake detection stays active. Disable the microphone for typed input only, or say **“Quit Bablu”** to exit. Bablu does not authenticate speakers.
 - Preferences live in `%LOCALAPPDATA%\MrBablu\settings.json`. Conversation history stays in memory until cleared or closed.

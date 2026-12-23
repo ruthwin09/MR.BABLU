@@ -31,6 +31,7 @@ app.whenReady().then(()=>{
   win.webContents.on('will-navigate',e=>e.preventDefault());
   win.webContents.on('console-message',(e,details)=>{
     if(details.message==='bablu:wake')console.log('panel');
+    if(details.message==='bablu:silence')console.log('silence');
   });
   win.webContents.on('context-menu',()=>Menu.buildFromTemplate(
     ['Wake','Hide','Sleep','Restart','Quit'].map(label=>({label,click:()=>console.log(label.toLowerCase())}))

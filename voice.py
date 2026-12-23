@@ -2,6 +2,7 @@ import os
 import re
 import threading
 import queue
+import subprocess
 import time
 from collections import deque
 
@@ -163,59 +164,112 @@ def listen(send, stop, armed):
         send("offline", str(exc))
 
 
-def speak(text):
+# Each reply takes a ticket before its worker starts. Stopping rotates the
+# ticket so replies already waiting for the speaker lock cannot start later.
+_ticket = threading.Event()
+
+
+def speech_ticket():
+    return _ticket
+
+
+def stop_speech():
+    global _ticket, last_spoken
+    _ticket.set()
+    _ticket = threading.Event()
+    last_spoken = time.monotonic()
+    speaking.clear()
+
+
+def _synthesize(args, cancel, *, data=None, **kwargs):
+    if cancel.is_set():
+        return None
+    with subprocess.Popen(args, stdin=subprocess.PIPE if data is not None else None,
+                          stdout=subprocess.DEVNULL, creationflags=0x08000000, **kwargs) as proc:
+        # Piper reads a single short line. No output pipes need draining.
+        if data is not None:
+            proc.stdin.write(data)
+            proc.stdin.close()
+        deadline = time.monotonic()+90
+        while proc.poll() is None:
+            if cancel.wait(.03):
+                proc.kill()
+                return None
+            if time.monotonic() >= deadline:
+                proc.kill()
+                raise subprocess.TimeoutExpired(args,90)
+        return subprocess.CompletedProcess(args,proc.returncode)
+
+
+def _play_file(path, cancel):
+    import wave
+    import winsound
+    with wave.open(path,"rb") as audio:
+        seconds = audio.getnframes()/audio.getframerate()
+    if cancel.is_set():
+        return
+    winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+    try:
+        cancel.wait(seconds+.12)
+    finally:
+        winsound.PlaySound(None,0)
+
+
+def speak(text, cancel=None):
     global pipeline, last_spoken
-    import subprocess
+    import tempfile
+    cancel = cancel or speech_ticket()
     with lock:
+        if cancel.is_set():
+            return
         speaking.set()
         try:
             engine = os.getenv("BABLU_TTS", "windows")
-            if engine == "piper":
-                import tempfile
-                import winsound
-                import sys
-                with tempfile.TemporaryDirectory() as folder:
-                    path = os.path.join(folder, "speech.wav")
-                    subprocess.run([sys.executable, "-m", "piper", "-m", os.environ["PIPER_MODEL"],
-                                    "-f", path], input=text.encode(), check=True, creationflags=0x08000000)
-                    winsound.PlaySound(path, winsound.SND_FILENAME)
-            elif engine == "kokoro":
+            if engine == "kokoro":
                 import sounddevice as sd
                 from kokoro import KPipeline
                 if pipeline is None:
                     pipeline = KPipeline(lang_code="a")
+                if cancel.is_set():
+                    return
                 for _, _, samples in pipeline(text, voice="af_heart"):
-                    sd.play(samples.numpy(), 24000, blocking=True)
-            else:
-                import winsound
-                import wave
-                import io
-                script = r"""
+                    if cancel.is_set():
+                        return
+                    sd.play(samples.numpy(), 24000, blocking=False)
+                    while sd.get_stream().active:
+                        if cancel.wait(.02):
+                            sd.stop()
+                            return
+                return
+            if engine == "piper":
+                import sys
+                with tempfile.TemporaryDirectory() as folder:
+                    path = os.path.join(folder, "speech.wav")
+                    result = _synthesize([sys.executable, "-m", "piper", "-m", os.environ["PIPER_MODEL"],
+                                          "-f", path], cancel, data=text.encode())
+                    if result is not None:
+                        result.check_returncode()
+                        _play_file(path,cancel)
+                return
+
+            # SAPI owns its audio stream in a dedicated, cancellable process.
+            script = r"""
 $ErrorActionPreference='Stop'
 $t=New-Object -ComObject SAPI.SpObjectToken
 $t.SetId('HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech\Voices\Tokens\TTS_MS_EN-US_ZIRA_11.0','',$false)
 $v=New-Object -ComObject SAPI.SpVoice
 $v.Voice=$t
-$m=New-Object -ComObject SAPI.SpMemoryStream
-$m.Format.Type=22
-$v.AudioOutputStream=$m
 [void]$v.Speak($env:BABLU_MESSAGE,16)
-$b=$m.GetData()
-[Console]::OpenStandardOutput().Write($b,0,$b.Length)
 """
-                result = subprocess.run(["powershell.exe","-NoProfile","-Command",script],
-                       env=dict(os.environ, BABLU_MESSAGE=text), creationflags=0x08000000,
-                       capture_output=True, timeout=45)
-                if result.returncode or not result.stdout:
-                    script = "Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak($env:BABLU_MESSAGE)"
-                    subprocess.run(["powershell.exe","-NoProfile","-Command",script],
-                        env=dict(os.environ, BABLU_MESSAGE=text), creationflags=0x08000000, check=True)
-                    return
-                buf = io.BytesIO()
-                with wave.open(buf,"wb") as w:
-                    w.setparams((1,2,22050,0,"NONE","NONE"))
-                    w.writeframes(result.stdout)
-                winsound.PlaySound(buf.getvalue(), winsound.SND_MEMORY | winsound.SND_NODEFAULT)
+            def windows(command):
+                return _synthesize(["powershell.exe","-NoProfile","-NonInteractive","-Command",command],
+                                   cancel, env=dict(os.environ,BABLU_MESSAGE=text),stderr=subprocess.DEVNULL)
+
+            result = windows(script)
+            if result is not None and result.returncode and not cancel.is_set():
+                fallback = windows("Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak($env:BABLU_MESSAGE)")
+                if fallback is not None:
+                    fallback.check_returncode()
         finally:
             last_spoken = time.monotonic()
             speaking.clear()

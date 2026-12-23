@@ -144,6 +144,12 @@ function animate(now){
  setTimeout(()=>requestAnimationFrame(animate), 25);
 }
 setBubbluState('idle');
-document.onclick=()=>console.info('bablu:wake');
+let lastTap=-Infinity;
+document.onclick=e=>{
+ const now=performance.now();
+ const twice=e.detail===2 || now-lastTap<=500;
+ lastTap=twice?-Infinity:now;
+ console.info(twice?'bablu:silence':'bablu:wake');
+};
 requestAnimationFrame(animate);
 </script>

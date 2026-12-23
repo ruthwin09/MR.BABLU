@@ -118,6 +118,8 @@ def open_dashboard():
 
 
 def worker(fn, *args, result=None):
+    if fn is voice.speak:
+        args = (*args,voice.speech_ticket())
     def run():
         try:
             value = fn(*args)
@@ -676,6 +678,33 @@ def dispatch(event, data):
         typed = previous
 
 
+panel_timer = None
+
+
+def open_pet_panel():
+    global panel_timer
+    panel_timer = None
+    if panel:
+        if bubble:
+            bubble.hide()
+        panel.open()
+    else:
+        show()
+
+
+def pet_tap(action):
+    global panel_timer
+    if panel_timer is not None:
+        root.after_cancel(panel_timer)
+        panel_timer = None
+    if action == "silence":
+        voice.stop_speech()
+    elif voice.speaking.is_set():
+        panel_timer = root.after(max(500,user.GetDoubleClickTime())+60,open_pet_panel)
+    else:
+        open_pet_panel()
+
+
 def handle(event, data):
     global busy, mic, fallback, focus_request, speech_engine, youtube_request
     if event in ("plan","patch","answer","failed","code_result"):
@@ -696,13 +725,8 @@ def handle(event, data):
     if event == "pet":
         if data == "fallback":
             pet.fallback()
-        elif data == "panel":
-            if panel:
-                if bubble:
-                    bubble.hide()
-                panel.open()
-            else:
-                show()
+        elif data in ("panel","silence"):
+            pet_tap(data)
         elif data == "restart" and voice_only:
             request_restart()
         elif data == "quit":
@@ -950,6 +974,7 @@ if __name__ == "__main__":
             mic.set()
             if isinstance(youtube_request,youtube_box.SearchBox):
                 youtube_request.close()
+            voice.stop_speech()
             board.close()
             agenda.db.close()
             scout.close()

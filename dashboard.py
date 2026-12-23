@@ -39,7 +39,7 @@ def valid(data):
             return False
     if key == "dismiss":
         return type(val) is int and 0 < val < 2**63 and type(data.get("due")) in (float,int)
-    return key in ("wake","restart","clear","models","panel")
+    return key in ("wake","restart","clear","models","panel","silence")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -175,6 +175,8 @@ class Dashboard:
                      "text_replies":"Text replies","continuous":"Continuous listening",
                      "dismiss":"Auto-hide panel","scout":"Scout","delay":"Timeout"}[name]
             self.record(label+(" set to "+str(val)+"s" if name=="delay" else " enabled" if val else " disabled"),"Settings")
+        elif key == "silence":
+            app.pet_tap("silence")
         elif key == "wake":
             app.wake()
             self.record("Wake requested","Controls")

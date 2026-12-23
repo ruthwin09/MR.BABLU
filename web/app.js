@@ -163,6 +163,13 @@ function op(k){
 }
 $('close').onclick=()=>$('dialog').close();
 $('dialogForm').onsubmit=async e=>{e.preventDefault();if($('topic')&&!$('topic').value.trim())return;if(await dialogAction()!==false)$('dialog').close()};
+$('mascot').title='Double-click to stop speaking';
+let lastMascotTap = -Infinity;
+$('mascot').onclick=()=>{
+ const now=performance.now();
+ if(now-lastMascotTap<=500){lastMascotTap=-Infinity;api('silence')}
+ else lastMascotTap=now
+};
 $('menu').onclick=()=>$('sidebar').classList.toggle('open');
 document.addEventListener('click',e=>{
  if($('sidebar').classList.contains('open')&&!e.target.closest('aside,#menu')){$('sidebar').classList.remove('open');return}
