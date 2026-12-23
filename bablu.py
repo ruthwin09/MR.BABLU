@@ -16,8 +16,7 @@ from companion import Companion
 from scout import Scout
 import desktop_focus
 import youtube_search
-
-youtube_request = None
+import youtube_box
 import code_assist
 import handsfree
 import actions, brain, hands, voice
@@ -29,6 +28,7 @@ events = queue.Queue()
 armed = threading.Event()
 mic = camera = None
 busy = False
+youtube_request = None
 paste_timer = None
 review_box = None
 target = None
@@ -232,7 +232,56 @@ def run_scout(point, perform, finished, failed):
         failed(str(exc))
 
 
+def search_youtube(topic):
+    global youtube_request
+    if youtube_request or (scout and scout.active):
+        log("Please wait for the current search or say cancel.",True)
+        return
+    if not topic.isprintable() or len(topic)>240:
+        log("Please use a shorter video title.",True)
+        return
+    youtube_request = youtube_box.SearchBox(topic)
+    pet.react("thinking")
+    log("Finding the YouTube search box.")
+    worker(youtube_request.locate,result="youtube_box")
+
+
+def fly_to_search(session,field):
+    if not field or (scout and scout.active):
+        session.close()
+        log("I couldn't reach the YouTube search box. Check Chrome and try again.",True)
+        return
+    def perform(cancelled):
+        def track(count):
+            if scout and scout.enabled:
+                scout.follow(field,count)
+        track(0)
+        session.submit(cancelled,track)
+    def finished(_):
+        pet.react("video",2)
+        log("Searched YouTube for "+session.topic,True)
+    def failed(reason):
+        session.close()
+        log(reason,True)
+    if scout and scout.enabled:
+        run_scout(scout.near(field.point),perform,finished,failed)
+    else:
+        # Keep the UI responsive and cancellation available without animation.
+        global youtube_request
+        youtube_request = session
+        def submit_only():
+            try:
+                session.submit(session.cancelled,lambda count:None)
+                return session,None
+            except ValueError as exc:
+                return session,str(exc)
+        worker(submit_only,result="youtube_submitted")
+
+
 def launch_task(name, reaction, message, url=None):
+    if not url and name.startswith("youtube "):
+        search_youtube(name[8:])
+        return
     def perform(cancelled):
         if cancelled.is_set():
             raise RuntimeError("Action cancelled.")
@@ -356,6 +405,8 @@ def command(text):
             return
     question = re.sub(r"^(?:hey bablu|bablu|chat)[, ]+", "",clean.replace("’","'"))
     if youtube_request is not None and question in ("cancel","stop","stop listening","sleep","go to sleep","take a nap"):
+        if isinstance(youtube_request,youtube_box.SearchBox):
+            youtube_request.close()
         youtube_request = None
         if question == "cancel":
             log("YouTube search cancelled.",True)
@@ -546,6 +597,9 @@ def command(text):
         log(when.strftime("Reminder set for %a %d %b, %I:%M %p — ")+task, True)
     elif clean.startswith("play first youtube video for "):
         topic = clean.removeprefix("play first youtube video for ")
+        if youtube_request:
+            log("Please wait for the current search or say cancel.",True)
+            return
         youtube_request = object()
         log("Finding the first YouTube video for "+topic)
         worker(youtube_search.resolve,youtube_request,topic,result="youtube_result")
@@ -555,6 +609,10 @@ def command(text):
             log("What should I search for?",True)
             return
         site = "youtube" if clean.startswith("search youtube") else "chrome search" if clean.startswith("search chrome") else "google"
+        if site=="youtube":
+            original = re.search(re.escape(query),text,re.I)
+            if original:
+                query = original[0]
         launch_task(site+" "+query,"video" if site=="youtube" else "browse",
                     "Opening search results for "+query)
     elif clean.startswith("open "):
@@ -663,6 +721,18 @@ def handle(event, data):
         trace("command received")
         command(data)
         trace("command dispatched")
+    elif event == "youtube_box":
+        session,field = data
+        if session is youtube_request:
+            youtube_request = None
+            fly_to_search(session,field)
+        else:
+            session.close()
+    elif event == "youtube_submitted":
+        session,error = data
+        if session is youtube_request:
+            youtube_request = None
+            log(error or "Searched YouTube for "+session.topic,True)
     elif event == "youtube_result":
         token,url,message = data
         if token is youtube_request:
@@ -849,6 +919,8 @@ if __name__ == "__main__":
             root.mainloop()
         finally:
             mic.set()
+            if isinstance(youtube_request,youtube_box.SearchBox):
+                youtube_request.close()
             scout.close()
             pet.close()
         if restarting:
