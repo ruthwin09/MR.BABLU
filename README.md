@@ -131,6 +131,8 @@ Restart with Start-Bablu.cmd after an update. Chrome is launched via the Windows
 
 ### Blender Scout UFO
 
+Bablu pilots Scout from a miniature laptop. He taps the keys while the UFO emblem pulses from takeoff until Scout returns, even during spoken replies.
+
 The silver Scout docks beside BABLU and flies along a smooth curved path when a desktop action runs. Its original editable Blender model and eight transparent rendered frames are in `assets/ufo`. BABLU's coordinated departure, working, and return poses are baked from Blender keyframes by `build_pet_mission_motion.py`. Blender is not needed when running BABLU.
 
 - Say **Hey Bablu**, then **show UFO** to see a safe demonstration without opening anything.

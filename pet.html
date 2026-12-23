@@ -5,12 +5,14 @@ body{margin:0;overflow:hidden}svg{display:block;width:100%;height:100vh;cursor:p
 @keyframes blink{0%,52%,56%,100%{scale:1}54%{scale:1 .05}}
 .iris{transition:translate .45s}.thinking .iris{translate:-2px -4px}
 .sleeping .eye{display:none}
-#dots,#sound,#heart,#pc{opacity:0;transition:opacity .25s,translate .35s;translate:0 7px}
-.thinking #dots,.listening #sound,.happy #heart,.working #pc,.scout_working #pc{opacity:1;translate:0}
+#dots,#sound,#heart,#pc,#pilot{opacity:0;transition:opacity .25s,translate .35s;translate:0 7px}
+.thinking #dots,.listening #sound,.happy #heart,.working #pc,body[class^="scout_"] #pc,body[class^="scout_"] #pilot{opacity:1;translate:0}
 #dots circle,#sound path,#heart{animation:pulse 1s ease-in-out infinite alternate}
 #dots :nth-child(2),#sound :last-child{animation-delay:-.5s}
 @keyframes pulse{to{opacity:.4;transform:translateY(-5px)}}
+body[class^="scout_"] .iris{translate:0 3px}
 #bar{animation:load 1s infinite alternate;transform-origin:82px 219px}
+body[class^="scout_"] #bar{opacity:0}
 @keyframes load{from{scale:.2 1}}
 @media(prefers-reduced-motion:reduce){svg *{animation:none!important;transition:none!important}}
 body[data-action] #dots,body[data-action] #sound,body[data-action] #heart{opacity:0}
@@ -21,6 +23,10 @@ body[data-action="thinking"] #dots,body[data-action="listening"] #sound,body[dat
 <linearGradient id="fur" x2=".25" y2="1"><stop stop-color="#fff3d6"/><stop offset=".6" stop-color="#f8dbac"/><stop offset="1" stop-color="#cc9670"/></linearGradient>
 <linearGradient id="dark" x2=".4" y2="1"><stop stop-color="#82685a"/><stop offset="1" stop-color="#392b29"/></linearGradient>
 <linearGradient id="coffee" x2="0" y2="1"><stop stop-color="#261914"/><stop offset="1" stop-color="#af633a"/></linearGradient>
+<g id="controlPaw">
+<path fill="url(#fur)" d="M29 201Q18 207 22 225Q25 238 47 232Q57 227 50 214Q42 201 29 201Z"/>
+<path d="M32 233Q29 227 32 222M42 233Q39 227 41 222" fill="none" stroke-width="2.5"/>
+</g>
 <g id="leg"><path fill="url(#fur)" d="M44 195L47 229C22 245 40 257 67 251Q78 249 73 232L77 197Z"/><path d="M47 251Q45 244 51 240M59 252Q57 245 62 242" fill="none" stroke-width="2"/></g>
 <g id="side">
 <path fill="url(#dark)" d="M65 53Q53 26 20 48C4 57 15 79 5 96Q4 110 23 101Q43 88 65 53Z"/>
@@ -62,7 +68,20 @@ body[data-action="thinking"] #dots,body[data-action="listening"] #sound,body[dat
 <path d="M91 104Q97 100 105 103" stroke="#978378" stroke-width="3" fill="none"/>
 <path d="M100 116V127M68 124l2 -1M78 129l2 -1M130 124l2 -1M120 129l2 -1" stroke-width="3"/>
 </g>
-<g id="pc"><rect x="45" y="188" width="110" height="56" rx="8" fill="#36536a"/><path d="M38 242H162L155 251H45Z" fill="#aacbd1"/><path id="bar" d="M82 219H118" stroke="#92f6d9" stroke-width="7"/></g>
+<g id="pc" stroke="#142234">
+<rect x="21" y="223" width="158" height="24" rx="8" fill="#708ca3"/>
+<path d="M18 242H182L175 251H25Z" fill="#bed2df"/>
+<rect x="48" y="186" width="104" height="58" rx="8" fill="#29435d"/>
+<path d="M54 195Q54 192 59 192H140" fill="none" stroke="#537996" stroke-width="2"/>
+<path id="bar" d="M82 219H118" stroke="#92f6d9" stroke-width="7"/>
+</g>
+<g id="pilot" stroke="#392721">
+<use id="leftPaw" href="#controlPaw"/>
+<use id="rightPaw" href="#controlPaw" transform="translate(200 0) scale(-1 1)"/>
+<path fill="#8cfff0" stroke="none" d="M89 215Q91 203 100 203Q109 203 111 215Z"/>
+<ellipse cx="100" cy="217" rx="21" ry="5" fill="#8cfff0" stroke="#29435d" stroke-width="2"/>
+<path id="signal" d="M91 226Q100 232 109 226M95 234Q100 237 105 234" fill="none" stroke="#70f9ff" stroke-width="3"/>
+</g>
 <g id="dots" fill="#fff"><circle cx="136" cy="30" r="5"/><circle cx="153" cy="21" r="7"/><circle cx="176" cy="17" r="9"/></g>
 <g id="sound" fill="none" stroke="#55ddd2" stroke-width="6"><path d="M15 40Q7 48 13 57"/><path d="M10 26Q-2 39 4 55"/></g>
 <path id="heart" fill="#ff7489" d="M155 54C105 20 147 10 155 28C168 9 202 25 155 54Z"/>
@@ -107,6 +126,13 @@ function animate(now){
  const t=reduced.matches?1:Math.min(1,elapsed/360);
  const blend=t*t*(3-2*t);
  pose=frames[i].map((a,j)=>previous[j]+(a+(frames[i+1][j]-a)*f-previous[j])*blend);
+ if(document.body.className.startsWith('scout_')){
+   const phase=reduced.matches?0:now/1000;
+   const tap=6*Math.sin(phase*16);
+   document.getElementById('leftPaw').setAttribute('transform','translate(0 '+tap+')');
+   document.getElementById('rightPaw').setAttribute('transform','translate(200 '+(-tap)+') scale(-1 1)');
+   document.getElementById('signal').setAttribute('opacity',.65+.35*Math.sin(phase*7));
+ }
  const action=document.body.dataset.action;
  const wave=reduced.matches?0:Math.sin(elapsed/180);
  document.getElementById('badge').setAttribute('transform','translate(168 '+(34+4*wave)+') rotate('+(action==='alarm'?22*wave:0)+')');

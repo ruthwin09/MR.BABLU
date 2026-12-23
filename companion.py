@@ -90,6 +90,8 @@ class Companion:
                  busy if busy else self.rest)
         if not speaking and not busy and (self.until or self.rest in REACTIONS):
             state = self.rest
+        if busy in ("scout_outbound","scout_working","scout_returning"):
+            state = busy
         if state == self.state:
             return
         self.state = state
@@ -153,11 +155,21 @@ class Native:
             s = s.replace('id="glyph" d="M0 0" fill="none"',f'id="glyph" d="{path}" fill="{fill}"')
         else:
             s = s.split('<g id="badge"')[0]+"</svg>"
+        piloting = mode_name.startswith("scout_")
         for key,mode in dict(pc="working",dots="thinking",heart="happy",sound="listening").items():
-            if mode != self.state and not (mode=='working' and mode_name in ('working','scout_working')):
+            if mode != self.state and not (mode=='working' and (mode_name=='working' or piloting)):
                 s = re.sub(fr'<g id="{key}".*?</g>|<path id="{key}".*?/>',"",s,flags=re.S)
-        if mode_name == "scout_working":
-            s = s.replace('id="bar"', f'id="bar" transform="translate(82 0) scale({.6+.4*math.sin(t*5)} 1) translate(-82 0)"')
+        if piloting:
+            # Use the same clock across takeoff, work and return so taps never reset.
+            tap = 6*math.sin(now*16)
+            s = s.replace('class="iris"', 'class="iris" transform="translate(0 3)"')
+            s = s.replace('id="leftPaw"', f'id="leftPaw" transform="translate(0 {tap})"')
+            s = s.replace('id="rightPaw" href="#controlPaw" transform="translate(200 0)',
+                          f'id="rightPaw" href="#controlPaw" transform="translate(200 {-tap})')
+            s = s.replace('id="signal"', f'id="signal" opacity="{.65+.35*math.sin(now*7)}"')
+            s = re.sub(r'<path id="bar".*?/>',"",s)
+        else:
+            s = re.sub(r'<g id="pilot".*?</g>',"",s,flags=re.S)
         if mode_name == "sleeping":
             s = re.sub(r'<g class="eye">.*?</g></g>',"",s,flags=re.S)
         else:

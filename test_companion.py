@@ -53,3 +53,26 @@ class PetTests(unittest.TestCase):
         self.assertEqual(self.pet.state,"speaking")
         self.pet.tick(False,False,"scout_working")
         self.assertEqual(self.pet.state,"scout_working")
+
+    def test_piloting_until_docked(self):
+        for phase in ("scout_outbound", "scout_working", "scout_returning"):
+            self.pet.tick(True, True, phase)
+            self.assertEqual(self.pet.state, phase)
+        self.pet.tick(False, False, False)
+        self.assertEqual(self.pet.state, "idle")
+
+    def test_pilot_art_and_paw_motion(self):
+        from companion import Native
+        from types import SimpleNamespace
+        import pymupdf
+        with patch("companion.tk"), patch("pymupdf.open", wraps=pymupdf.open) as render:
+            native = Native(None, SimpleNamespace(right=800,bottom=600), None, self.pet)
+            for phase in ("scout_outbound","scout_working","scout_returning","idle"):
+                self.pet.tick(False, False, phase if phase!="idle" else False)
+                native.draw()
+                svg = render.call_args.kwargs["stream"].decode()
+                for element in ("pc","leftPaw","rightPaw","signal"):
+                    self.assertEqual(f'id="{element}"' in svg,phase!="idle")
+                if phase!="idle":
+                    self.assertIn('id="leftPaw" transform=',svg)
+                    self.assertNotIn('id="bar"',svg)
