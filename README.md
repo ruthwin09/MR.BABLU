@@ -76,7 +76,7 @@ Setup requires internet and several GB of free storage. Without Ollama, omit -AI
 
 ## Try it
 
-Run one copy at a time. Press **Home** anywhere to enable the microphone and wake Bablu, even when hidden. This saves the microphone setting. Pressing Home again keeps it on. Turn it off in Settings. While Bablu runs, Home replaces normal line navigation. Ctrl+Home and Shift+Home still work. If Windows denies registration, Bablu checks for Home without blocking normal navigation. If another app reserves Home, enable the microphone in Settings and use **Ctrl+Alt+B** to wake Bablu. Some examples below require [optional models](#optional-models).
+Run one copy at a time. Press **Home** anywhere to enable the microphone and wake Bablu, even when hidden. Press **Home** again while listening to turn the microphone off, including wake-word detection. Press Home to resume. Bablu saves the microphone setting across restarts. While Bablu runs, Home replaces normal line navigation. Ctrl+Home and Shift+Home still work. If Windows denies registration, Bablu checks for Home without blocking normal navigation. If another app reserves Home, enable the microphone in Settings and use **Ctrl+Alt+B** to wake Bablu. Some examples below require [optional models](#optional-models).
 
 | Command | Result |
 | --- | --- |

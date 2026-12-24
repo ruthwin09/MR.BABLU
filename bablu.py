@@ -82,7 +82,7 @@ def start_listener(fn):
     token = mic
     def forward(event,data):
         if not token.is_set():
-            send(event,data)
+            send("listener", (token, event, data))
     worker(fn,forward,token,armed)
 
 
@@ -709,7 +709,17 @@ def handle(event, data):
     global busy, mic, fallback, focus_request, speech_engine, youtube_request
     if event in ("plan","patch","answer","failed","code_result"):
         busy = False
+    if event == "listener":
+        # Home can stop or replace the listener while its events are queued.
+        token, kind, payload = data
+        if token is mic and not token.is_set():
+            dispatch(kind, payload)
+        return
     if event == "home":
+        if armed.is_set() and mic and not mic.is_set() and panel.options["mic"]:
+            panel.vars["mic"].set(False)
+            panel.save("mic", False)
+            return
         if not panel.options["mic"]:
             panel.vars["mic"].set(True)
             panel.save("mic", True)

@@ -8,7 +8,7 @@ import restart_tray as tray
 
 
 class HomeTests(unittest.TestCase):
-    def test_home_enables_once_then_wakes_without_restarting(self):
+    def test_home_starts_stops_and_resumes(self):
         panel = Mock(options={"mic": False, "delay": 18, "beep": False},
                      vars={"mic": Mock()})
 
@@ -20,15 +20,32 @@ class HomeTests(unittest.TestCase):
         with patch.multiple(bablu, create=True, panel=panel, mic=None, status=Mock(),
                             voice_only=True, pet=Mock(), show=Mock(), fallback=False,
                             deadline=0, armed=threading.Event(), start_listener=Mock()):
-            for _ in range(2):
-                bablu.armed.clear()
-                bablu.handle("home", None)
-                self.assertTrue(bablu.armed.is_set())
-                self.assertFalse(bablu.mic.is_set())
+            bablu.handle("home", None)
+            first = bablu.mic
+            self.assertTrue(bablu.armed.is_set())
+            self.assertFalse(first.is_set())
             panel.vars["mic"].set.assert_called_once_with(True)
             panel.save.assert_called_once_with("mic", True)
-            bablu.start_listener.assert_called_once_with(bablu.voice.listen)
+
+            bablu.handle("home", None)
+            self.assertTrue(first.is_set())
+            self.assertFalse(bablu.armed.is_set())
+            panel.vars["mic"].set.assert_called_with(False)
+            panel.save.assert_called_with("mic", False)
+            bablu.handle("listener", (first, "wake", ""))
+            self.assertFalse(bablu.armed.is_set())
+
+            bablu.handle("home", None)
+            self.assertTrue(bablu.armed.is_set())
+            self.assertFalse(bablu.mic.is_set())
+            self.assertEqual(bablu.start_listener.call_count, 2)
             self.assertEqual(bablu.show.call_count, 2)
+
+            # Wake-word standby already has a running listener.
+            bablu.armed.clear()
+            bablu.handle("home", None)
+            self.assertTrue(bablu.armed.is_set())
+            self.assertEqual(bablu.start_listener.call_count, 2)
 
     @patch.object(tray, "notify", return_value=True)
     @patch.object(tray, "unbind_key")
