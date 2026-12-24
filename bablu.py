@@ -709,6 +709,14 @@ def handle(event, data):
     global busy, mic, fallback, focus_request, speech_engine, youtube_request
     if event in ("plan","patch","answer","failed","code_result"):
         busy = False
+    if event == "home":
+        if not panel.options["mic"]:
+            panel.vars["mic"].set(True)
+            panel.save("mic", True)
+        elif not mic or mic.is_set():
+            setting("mic", True)
+        wake()
+        return
     if event == "dashboard":
         board.apply(sys.modules[__name__],data)
         return
@@ -953,7 +961,10 @@ if __name__ == "__main__":
         last_check = deadline = 0
         mic = threading.Event()
         import restart_tray
-        tray = restart_tray.RestartIcon(root, lambda: send("pet", "restart"))
+        home_key = None if "--smoke" in sys.argv else lambda: send("home", None)
+        tray = restart_tray.RestartIcon(root, lambda: send("pet", "restart"), home_key)
+        if home_key and not tray.home:
+            trace("Windows did not reserve Home. Enable the mic in Settings and use Ctrl+Alt+B.")
         if "--smoke" in sys.argv:
             root.update()
             if standby:

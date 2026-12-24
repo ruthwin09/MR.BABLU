@@ -6,6 +6,8 @@ import subprocess
 import sys
 
 CALLBACK = 0x8000 + 42
+WM_HOTKEY, HOME_ID = 0x0312, 42
+MOD_NOREPEAT, VK_HOME = 0x4000, 0x24
 LEFT_UP = 0x0202
 NC_DESTROY = 0x0082
 ADD, DELETE = 0, 2
@@ -37,11 +39,14 @@ forward = api("comctl32", "DefSubclassProc", ct.c_ssize_t, w.HWND, w.UINT, w.WPA
 load = api("user32", "LoadImageW", w.HANDLE, w.HINSTANCE, w.LPCWSTR, w.UINT, ct.c_int, ct.c_int, w.UINT)
 destroy = api("user32", "DestroyIcon", w.BOOL, w.HICON)
 register = api("user32", "RegisterWindowMessageW", w.UINT, w.LPCWSTR)
+key_state = api("user32", "GetAsyncKeyState", ct.c_short, ct.c_int)
+bind_key = api("user32", "RegisterHotKey", w.BOOL, w.HWND, ct.c_int, w.UINT, w.UINT)
+unbind_key = api("user32", "UnregisterHotKey", w.BOOL, w.HWND, ct.c_int)
 ancestor = api("user32", "GetAncestor", w.HWND, w.HWND, w.UINT)
 
 
 class RestartIcon:
-    def __init__(self, root, request):
+    def __init__(self, root, request, home=None):
         root.update_idletasks()
         hwnd = ancestor(root.winfo_id(), 2)  # GA_ROOT receives Explorer broadcasts
         self.created = register("TaskbarCreated")
@@ -52,12 +57,25 @@ class RestartIcon:
         self.data = IconData(ct.sizeof(IconData), hwnd, 1, 7, CALLBACK,
                              icon, "Restart BABLU")
         self.visible = False
-        if icon and install(hwnd, self.proc, 1, 0):
+        self.home = None
+        if install(hwnd, self.proc, 1, 0):
+            if home and bind_key(hwnd, HOME_ID, MOD_NOREPEAT, VK_HOME):
+                self.home = home
+            elif home and ct.GetLastError() == 5:  # Registration denied by Windows
+                root.after(50, self.poll_home, home, False)
             self.root = root
             self.add()
         elif icon:
             destroy(icon)
             self.data.icon = None
+
+    def poll_home(self, home, was_down):
+        down = bool(key_state(VK_HOME) & 0x8000)
+        # Latch modified presses too, in case Ctrl is released before Home.
+        if down and not was_down and not any(
+                key_state(k) & 0x8000 for k in (0x10, 0x11, 0x12, 0x5B, 0x5C)):
+            home()
+        self.root.after(50, self.poll_home, home, down)
 
     def add(self, retries=5):
         if self.visible or not self.data.icon:
@@ -67,6 +85,9 @@ class RestartIcon:
             self.root.after(2000, self.add, retries - 1)
 
     def handle(self, hwnd, msg, key, value, uid, ref):
+        if msg == WM_HOTKEY and key == HOME_ID and self.home:
+            self.home()
+            return 0
         if msg == CALLBACK and key == self.data.uid:
             if value == LEFT_UP:
                 self.request()
@@ -75,8 +96,12 @@ class RestartIcon:
             self.visible = False
             self.add()
         if msg == NC_DESTROY:
-            notify(DELETE, self.data)
-            destroy(self.data.icon)
+            if self.home:
+                unbind_key(hwnd, HOME_ID)
+                self.home = None
+            if self.data.icon:
+                notify(DELETE, self.data)
+                destroy(self.data.icon)
             self.data.icon = None
             self.visible = False
         return forward(hwnd, msg, key, value)
