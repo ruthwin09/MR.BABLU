@@ -35,7 +35,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\setup.ps1
 3. Say **“Hey Bablu”**, wait for the listening pose and ask **“What time is it?”** Follow-up requests work without another wake phrase while continuous listening is enabled.
 4. To try the demo, click inside a blank Notepad document. Say **“Type hello world”**, then **“Confirm”** when prompted. Keep the field focused while Scout types. Say **“Cancel”** to stop.
 
-For [Qwen3 speech recognition](#qwen3-asr-06b-speech-setup), close Bablu and run `Install-Qwen-Speech.cmd`. To launch the seated pet automatically, [register the Windows sign-in shortcut](#start-at-windows-sign-in). If you already ran `Install-Bablu.cmd` successfully, it registered the shortcut for you.
+For [Qwen3 speech recognition](#qwen3-asr-06b-speech-setup), close Bablu and run `Install-Qwen-Speech.cmd`. Launch manually with **Start-Bablu.cmd**.
 
 ## Restart Bablu
 
@@ -43,7 +43,7 @@ Click Bablu, then click **Restart** beside **Settings** at the top of the panel.
 
 Alternatively, click the teal circular arrow **Restart BABLU** near the Windows clock. If Windows hides it, open the **^** menu and drag the icon beside the clock. You can also right-click Bablu and choose **Restart**. Restarting ends the current conversation and any active task. Saved settings and reminders stay in place.
 
-The icon runs with Bablu. After **Quit** or a crash, use `Start-Bablu.cmd` or sign in again if startup is enabled.
+The icon runs with Bablu. After **Quit** or a crash, use `Start-Bablu.cmd`.
 
 ## Controls and privacy
 
@@ -135,15 +135,15 @@ The app looks for Electron in the local node_modules or D:\BABLU-model\bubblu\no
 
 Quit Bablu and close any installers. Run **Move-Bablu-to-D.cmd** from the original MR.BABLU folder on C. This tool expects the per-user Python 3.11 installation, a local D drive with junction support, and an unused `D:\BABLU-COPILOT` path.
 
-The tool copies and verifies the project including Git and the virtual environment, refreshes Python launchers, and moves local settings, reminders and supported Qwen/Whisper caches. Windows directory junctions keep the original data and model paths usable. Shared Python and Ollama installations remain where they are. Keep D available when using these models. The tool tests startup and updates the Windows sign-in shortcut.
+The tool copies and verifies the project including Git and the virtual environment, refreshes Python launchers, and moves local settings, reminders and supported Qwen/Whisper caches. Windows directory junctions keep the original data and model paths usable. Shared Python and Ollama installations remain where they are. Keep D available when using these models. The tool tests startup and removes the legacy Windows sign-in shortcut.
 
 Press Enter at the cleanup prompt to keep the original project and data backups. Typing **REMOVE** permanently deletes those originals, including the synced OneDrive project if applicable. Use the D copy for future changes.
 
-## Start at Windows sign-in
+## Manual startup
 
-From this folder, run **powershell.exe -NoProfile -File .\startup.ps1** once as your normal Windows user. Keep the folder in place. The script checks Python, prefers the project's virtual environment, creates MR.BABLU.lnk in the current user's Startup folder, and verifies the saved shortcut. To undo, open shell:startup and remove that shortcut.
+Run **Start-Bablu.cmd** when needed. To remove the previous sign-in shortcut, run `powershell.exe -NoProfile -File .\startup.ps1` once as your normal Windows user.
 
-The startup shortcut runs **pythonw bablu.py --standby** at Windows sign-in. Bablu appears seated with the panel closed. For a hidden start, use **pythonw bablu.py --hidden**. Say “Hey Bablu” or use Ctrl+Alt+B to reveal the pet. “Go to sleep” hides it again. The listener stays on. If microphone access is disabled in Bablu's settings, the pet starts visible so you can re-enable it.
+Drive migration also runs this cleanup.
 
 Open YouTube and Open Google work with the built-in Windows grammar. Type “search Google for Python examples” or “search YouTube for piano lessons” for custom searches. Speaking arbitrary search terms needs Qwen3-ASR or Whisper. Only explicit searches send queries to the selected search site. Loading a page requires a working internet connection. Chat and AI tasks use local models.
 
